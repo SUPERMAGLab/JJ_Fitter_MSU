@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUPERMAG Lab: JJ Fitter</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+/* ── Google Fonts ── */
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+:root {
+  --bg: #FAF7F2;
+  --surface: #FFFFFF;
+  --bdr: #d4c4b0;
+  --maroon: #501214;
+  --maroon-dark: #3a0d0f;
+  --gold: #6A5638;
+  --gold-bg: #fdf6ec;
+  --fg: #2a0d0f;
+  --dim: #7a5a5c;
+  --brt: #501214;
+  --grn: #2e7d32;
+  --red: #c62828;
+  --org: #e65100;
+  --pur: #6d28d9;
+  /* kept for legacy var() refs in JS */
+  --acc: #501214;
+  --panel: #FFFFFF;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { font-size:14px; -webkit-text-size-adjust:100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+.s-header { background: var(--maroon); color: #fff; padding: 1.4rem 1.25rem 1.2rem; position: relative; overflow: hidden; }
+.s-header::after { content: ''; position: absolute; top: -30px; right: -30px; width: 160px; height: 160px; border-radius: 50%; background: rgba(200,169,110,0.10); pointer-events: none; }
+.s-header-inner { max-width: 1100px; margin: 0 auto; position: relative; z-index: 1; display: flex; align-items: baseline; gap: 1.25rem; flex-wrap: wrap; }
+.s-eyebrow { display: block; font-family: 'IBM Plex Mono', monospace; font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; color: #c8a96e; margin-bottom: 0.3rem; }
+.s-title { display: block; font-family: 'EB Garamond', Georgia, serif; font-size: clamp(1.35rem,4vw,1.85rem); font-weight: 600; color: #fff; line-height: 1.2; }
+.s-subtitle { display: block; font-size: 0.78rem; color: rgba(255,255,255,0.65); font-style: italic; }
+.s-header-meta { margin-left: auto; display: flex; align-items: center; gap: 0.6rem; }
+
+/* ── Stage bar ── */
+.stagebar { background: var(--maroon-dark); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.stagebar::-webkit-scrollbar { display: none; }
+.stagebar-inner { display: flex; max-width: 1100px; margin: 0 auto; min-width: max-content; }
+.stagebtn {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 0.72rem; font-weight: 500;
+  letter-spacing: 0.04em; color: rgba(255,255,255,0.55); background: none;
+  border: none; border-bottom: 3px solid transparent; cursor: pointer;
+  padding: 0.6rem 1rem; white-space: nowrap; line-height: 1.4;
+  transition: color 0.15s, border-color 0.15s; -webkit-appearance: none; appearance: none;
+}
+.stagebtn:hover { color: rgba(255,255,255,0.85); }
+.stagebtn.active { color: #c8a96e; border-bottom-color: #c8a96e; font-weight: 600; }
+.stagebtn.done { color: rgba(255,255,255,0.55); }
+.stagebtn.done::before { content: '✓ '; color: #c8a96e; }
+
+/* ── Main ── */
+.main { max-width: 1100px; margin: 0 auto; padding: 1rem; overflow: auto; }
+
+/* ── Panels ── */
+.panel { background: var(--surface); border: 1px solid var(--bdr); border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; box-shadow: 0 1px 4px rgba(80,18,20,0.06); }
+
+/* ── Grids ── */
+.grid2  { display:grid; grid-template-columns:1fr 280px; gap:10px; }
+.grid2w { display:grid; grid-template-columns:1fr 270px; gap:10px; }
+.grid2s { display:grid; grid-template-columns:1fr 260px; gap:10px; }
+.grid3  { display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; }
+.gridf  { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+@media (max-width:640px) { .grid2,.grid2w,.grid2s { grid-template-columns:1fr; } }
+
+/* ── Labels ── */
+label.lbl {
+  font-family: 'IBM Plex Sans', sans-serif; font-size: 0.7rem; font-weight: 500;
+  color: var(--dim); display: block; margin-bottom: 3px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+
+/* ── Inputs ── */
+input.inp {
+  font-family: 'IBM Plex Mono', monospace; background: #fff;
+  border: 1.5px solid var(--bdr); border-radius: 5px; color: var(--fg);
+  padding: 0.35rem 0.6rem; font-size: 0.82rem; width: 100%;
+  transition: border-color 0.15s, box-shadow 0.15s; outline: none; box-sizing: border-box;
+}
+input.inp:focus { border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(80,18,20,0.10); }
+input[type=range] { width:100%; accent-color: var(--maroon); }
+
+/* ── Selects ── */
+select.sel {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif; background: #fff;
+  border: 1.5px solid var(--bdr); border-radius: 5px; color: var(--fg);
+  padding: 0.35rem 2rem 0.35rem 0.6rem; font-size: 0.82rem; width: 100%;
+  -webkit-appearance: none; appearance: none; cursor: pointer; outline: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23501214' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 0.6rem center;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+select.sel:focus { border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(80,18,20,0.10); }
+
+/* ── Buttons ── */
+.btn {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 0.8rem; font-weight: 500;
+  background: transparent; border: 1.5px solid var(--bdr); border-radius: 5px;
+  color: var(--dim); padding: 0.45rem 1rem; cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, transform 0.1s; -webkit-appearance: none;
+}
+.btn:hover { border-color: var(--maroon); color: var(--maroon); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity:0.4; cursor:default; }
+.btn-a {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 0.8rem; font-weight: 600;
+  background: var(--maroon); border: none; border-radius: 5px; color: #fff;
+  padding: 0.5rem 1.25rem; cursor: pointer; transition: background 0.15s, transform 0.1s;
+}
+.btn-a:hover { background: #6b1a1d; }
+.btn-a:active { transform: scale(0.97); }
+.btn-d {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 0.75rem; font-weight: 600;
+  background: var(--red); border: none; border-radius: 5px; color: #fff;
+  padding: 0.4rem 0.85rem; cursor: pointer; transition: background 0.15s;
+}
+.btn-d:hover { background: #991b1b; }
+.btn-g {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 0.75rem; font-weight: 500;
+  background: transparent; border: 1.5px solid var(--bdr); border-radius: 5px;
+  color: var(--dim); padding: 0.4rem 0.85rem; cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.btn-g:hover { border-color: var(--gold); color: var(--gold); }
+
+/* ── Tags ── */
+.tag { display:inline-block; padding:2px 8px; border-radius:10px; font-size:0.68rem; font-weight:600; font-family:'IBM Plex Mono',monospace; }
+#rnTag { background:rgba(106,86,56,0.15); color:var(--gold); border:1px solid rgba(106,86,56,0.3); }
+
+/* ── Drop zone ── */
+.dropzone {
+  border: 2px dashed var(--bdr); border-radius: 10px; padding: 3rem 1.5rem;
+  text-align: center; cursor: pointer; color: var(--dim);
+  background: rgba(80,18,20,0.025); transition: background 0.2s, border-color 0.2s;
+}
+.dropzone:hover { background: rgba(80,18,20,0.05); border-color: var(--maroon); }
+
+/* ── KV rows ── */
+.kv { display:flex; justify-content:space-between; align-items:baseline; padding:3px 0; font-size:0.78rem; border-bottom:1px solid rgba(212,196,176,0.4); }
+.kv:last-child { border-bottom:none; }
+.kv .k { color: var(--dim); }
+.kv .v { font-family:'IBM Plex Mono',monospace; color:var(--maroon); font-weight:600; }
+
+/* ── Progress ── */
+.prog { flex:1; height:4px; background:#f0ebe3; border-radius:2px; overflow:hidden; }
+.prog-fill { height:100%; background:var(--maroon); border-radius:2px; transition:width 0.15s; }
+
+/* ── Misc ── */
+.flex { display:flex; gap:8px; align-items:center; }
+.hide { display:none!important; }
+.center { text-align:center; }
+canvas { max-width:100%; }
+.chart-wrap { position:relative; width:100%; background:#fff; border-radius:4px; }
+.mb4{margin-bottom:4px} .mb8{margin-bottom:8px} .mb10{margin-bottom:10px}
+.mt6{margin-top:6px} .mt8{margin-top:8px} .mt10{margin-top:10px}
+
+/* ── Footer ── */
+.s-footer { background:var(--maroon-dark); color:rgba(255,255,255,0.50); text-align:center; padding:1.25rem 1rem; font-size:0.7rem; line-height:1.7; margin-top:1rem; }
+.s-footer strong { color:rgba(255,255,255,0.8); }
+</style>
+</head>
+<body>
+<div class="s-header">
+  <div class="s-header-inner">
+    <div>
+      <span class="s-eyebrow">SUPERMAG Lab · Texas State University</span>
+      <span class="s-title">JJ Fitter</span>
+      <span class="s-subtitle">Josephson Junction Analysis — RSJ fitting &amp; Fraunhofer pattern</span>
+    </div>
+    <div class="s-header-meta">
+      <span id="rnTag" class="tag hide"></span>
+    </div>
+  </div>
+</div>
+<div class="stagebar" id="stagebar"><div class="stagebar-inner" id="stagebarInner"></div></div>
+<div class="main" id="main"></div>
+
+<script>
+// ═══════════════ MATH ═══════════════
+const Phi0=2.067833848e-15;
+function besselJ1(x){const ax=Math.abs(x);if(ax<8){const y=x*x;const r1=x*(72362614232+y*(-7895059235+y*(242396853.1+y*(-2972611.439+y*(15704.4826+y*-30.16036606)))));const r2=144725228442+y*(2300535178+y*(18583304.74+y*(99447.43394+y*(376.9991397+y))));return r1/r2}const z=8/ax,y=z*z,xx=ax-2.356194491;const p0=1+y*(0.183105e-2+y*(-0.3516396496e-4+y*(0.2457520174e-5+y*-0.240337019e-6)));const q0=0.04687499995+y*(-0.2002690873e-3+y*(0.8449199096e-5+y*(-0.88228987e-6+y*0.105787412e-6)));const ans=Math.sqrt(0.636619772/ax)*(Math.cos(xx)*p0-z*Math.sin(xx)*q0);return x<0?-ans:ans}
+
+function nelderMead(fn,x0,opts){const{maxIter=3000,tol=1e-12,bounds=null}=opts||{};const n=x0.length;const cl=x=>bounds?x.map((v,i)=>Math.max(bounds[0][i],Math.min(bounds[1][i],v))):x;const S=[cl([...x0])];for(let i=0;i<n;i++){const p=[...x0];p[i]+=Math.abs(p[i])*0.05+1e-8;S.push(cl(p))}const co=S.map(fn);for(let it=0;it<maxIter;it++){const ix=[...Array(n+1).keys()].sort((a,b)=>co[a]-co[b]);const ss=ix.map(i=>S[i]),sc=ix.map(i=>co[i]);for(let i=0;i<=n;i++){S[i]=ss[i];co[i]=sc[i]}if(Math.abs(co[n]-co[0])<tol)break;const ce=Array(n).fill(0);for(let i=0;i<n;i++)for(let j=0;j<n;j++)ce[j]+=S[i][j];for(let j=0;j<n;j++)ce[j]/=n;const xr=cl(ce.map((c,j)=>2*c-S[n][j])),fr=fn(xr);if(fr<co[0]){const xe=cl(ce.map((c,j)=>3*c-2*S[n][j])),fe=fn(xe);if(fe<fr){S[n]=xe;co[n]=fe}else{S[n]=xr;co[n]=fr}}else if(fr<co[n-1]){S[n]=xr;co[n]=fr}else{const xc=cl(ce.map((c,j)=>0.5*(c+S[n][j]))),fc=fn(xc);if(fc<co[n]){S[n]=xc;co[n]=fc}else{for(let i=1;i<=n;i++){S[i]=cl(S[0].map((s,j)=>0.5*(s+S[i][j])));co[i]=fn(S[i])}}}}let bi=0;for(let i=1;i<=n;i++)if(co[i]<co[bi])bi=i;return{x:S[bi],cost:co[bi]}}
+
+function rsjV(I,Ic,Rn,V0){return V0+Rn*Math.sign(I)*Math.sqrt(Math.max(I*I-Ic*Ic,0))}
+function teffInplane(l,tT,tB,d){return l*Math.tanh(tB/(2*l))+l*Math.tanh(tT/(2*l))+d}
+function airyEnv(Ic0,Bs,w,te,Ho){return Bs.map(b=>{const bT=(b-Ho)*1e-4,x=Math.PI*bT*w*te/Phi0;return Ic0*(Math.abs(x)<1e-12?1:Math.abs(2*besselJ1(x)/x))})}
+
+// ═══════════════ PARSING (MSU .DAT only) ═══════════════
+// Real MSU format (April 2026):
+//   line 1:  date
+//   line 2:  "Coil Constant: <val>"
+//   line 3:  "Current Range: <val>"
+//   line 4:  "H <field-in-Oe>"
+//   line 5:  "Vset <v1> ,Vfin <v2> (V)"
+//   line 6:  "Current(mA) Voltage(mV)"
+//   data:    whitespace-separated I(mA) V(mV) rows, in ACQUISITION ORDER
+//           (0 → +Imax, back to 0, then 0 → −Imax, per real file)
+//   trailer (optional, written by measurement s/w):
+//     "Vo(-))<val>STDEV_Vo(-)<val>"    — pre-sweep V in VOLTS
+//     "Vo(+))<val>STDEV_Vo(+)<val>"
+//     "Ic(+) <val>"                    — measurement-software quick-look Ic (Amps)
+//     "Ic(-)  <val>"
+//
+// Older-style files (e.g. 2482-1A-5 vintage) only have the date, "H <val>",
+// "Fluke Voltage <v>Volts" header lines, and the same Ic trailer (no Vo).
+// Parser tolerates both.
+
+// ═══════════════ FITTING ═══════════════
+// Per-branch V-offset subtraction with drift correction.
+//
+// Strategy:
+//   1. If trailer Vo(+)/Vo(-) are present → use as INITIAL seeds (they were
+//      measured pre-sweep, so ~100s of µV drift may have occurred by the
+//      time the actual sweep began).
+//   2. Refine each branch's V0 using the sub-gap mean of the actual data
+//      for that branch — specifically, points with |I| < 30% of Imax (which
+//      is well below Ic for most junctions, and safely above the sub-gap
+//      region where noise dominates).
+//   3. If the trailer and sub-gap mean disagree by more than ~5·STDEV_Vo,
+//      prefer the sub-gap mean — that's drift.
+//   4. Return both values for transparency.
+//
+// When no trailer is present, fall back to pure sub-gap-mean per branch.
+function baseCorr(I,V,trailer){
+  const Imax = Math.max(...I.map(Math.abs), 1e-30);
+
+  // ── Step 1: estimate Ic quickly so we can pick a safe sub-gap window ──
+  //   Use (a) the trailer quick-look Ic, or (b) a threshold crossing on the
+  //   raw (trailer-subtracted if possible) V. This is NOT the final Ic — it's
+  //   just to bound the sub-gap region.
+  const trailerVoP = trailer && isFinite(trailer.VoP) ? trailer.VoP : null;
+  const trailerVoM = trailer && isFinite(trailer.VoM) ? trailer.VoM : null;
+  const stdP = trailer && isFinite(trailer.stdP) && trailer.stdP > 0 ? trailer.stdP : 0;
+  const stdM = trailer && isFinite(trailer.stdM) && trailer.stdM > 0 ? trailer.stdM : 0;
+  const typSigma = Math.max(stdP, stdM, 1e-6);   // ≥ 1 µV floor
+
+  let IcEst = null;
+  let IcEst_trailer = null;
+  let IcEst_data = null;
+
+  // (a) Trailer quick-look
+  if(trailer && (isFinite(trailer.IcP) || isFinite(trailer.IcM))){
+    const picks = [];
+    if(isFinite(trailer.IcP)) picks.push(Math.abs(trailer.IcP));
+    if(isFinite(trailer.IcM)) picks.push(Math.abs(trailer.IcM));
+    if(picks.length) IcEst_trailer = Math.min(...picks);
+  }
+
+  // (b) Data threshold walk — ALWAYS compute this, not just as a fallback,
+  // since the trailer quick-look can be wildly wrong if the measurement
+  // software's threshold was set too high for the junction's actual Ic.
+  {
+    // Seed per-branch V0: use I=0 samples only (safest — always sub-gap).
+    // If no I=0 samples, fall back to trailer; if neither, use the single
+    // nearest-to-zero point of each sign. Never include multiple nonzero
+    // points because on a sharp small-Ic junction those might already be
+    // normal-branch samples (e.g. I=0.015 mA when Ic_true=10 µA).
+    let v0P = null, v0M = null;
+    const zerosP = [], zerosM = [];
+    for(let j=0;j<I.length;j++){
+      if(Math.abs(I[j]) < 1e-12){
+        if(I[j] >= 0 || (I[j] === 0)) zerosP.push(V[j]);
+        else zerosM.push(V[j]);
+      }
+    }
+    // I=0 samples are signed '+' by the >= 0 rule; we use them for both
+    // branches (they're the same physical zero)
+    const zeros = [];
+    for(let j=0;j<I.length;j++) if(Math.abs(I[j]) < 1e-12) zeros.push(V[j]);
+    if(zeros.length >= 1){
+      const zmean = zeros.reduce((a,b)=>a+b,0) / zeros.length;
+      v0P = zmean; v0M = zmean;
+    }
+    // Override with trailer if available (trailer gives separate per-branch
+    // values, which is more accurate)
+    if(trailerVoP !== null) v0P = trailerVoP;
+    if(trailerVoM !== null) v0M = trailerVoM;
+    // If still nothing, use the single nearest-to-zero sample per sign
+    if(v0P === null){
+      for(let j=0;j<I.length;j++){
+        if(I[j] > 0){ v0P = V[j]; break; }   // first positive (usually I=smallest step)
+      }
+    }
+    if(v0M === null){
+      for(let j=0;j<I.length;j++){
+        if(I[j] < 0){ v0M = V[j]; break; }
+      }
+    }
+    const seedVoP = v0P !== null ? v0P : 0;
+    const seedVoM = v0M !== null ? v0M : 0;
+
+    const thresh = 10 * typSigma;
+    let IcP_est = null, IcM_est = null;
+    const sorted = I.map((_,k)=>k).sort((a,b)=>Math.abs(I[a])-Math.abs(I[b]));
+    for(const k of sorted){
+      const base = I[k] >= 0 ? seedVoP : seedVoM;
+      if(Math.abs(V[k] - base) > thresh){
+        if(I[k] > 0 && IcP_est === null) IcP_est = Math.abs(I[k]);
+        if(I[k] < 0 && IcM_est === null) IcM_est = Math.abs(I[k]);
+        if(IcP_est !== null && IcM_est !== null) break;
+      }
+    }
+    const picks2 = [IcP_est, IcM_est].filter(x => x !== null && x > 0);
+    if(picks2.length) IcEst_data = Math.min(...picks2);
+  }
+
+  // Reconcile: prefer whichever is smaller AND nontrivially populated.
+  // If they disagree by a factor of >3, the trailer is probably stale / wrong
+  // (measurement software uses a fixed V-threshold that can overshoot badly
+  // when the junction is sharper than expected). Trust the data walk in that
+  // case; otherwise take the smaller of the two (conservative window).
+  if(IcEst_trailer !== null && IcEst_data !== null){
+    const ratio = IcEst_trailer / IcEst_data;
+    if(ratio > 3 || ratio < 1/3){
+      IcEst = IcEst_data;   // disagree strongly → data walk wins
+    } else {
+      IcEst = Math.min(IcEst_trailer, IcEst_data);   // agree → conservative
+    }
+  } else if(IcEst_data !== null){
+    IcEst = IcEst_data;
+  } else if(IcEst_trailer !== null){
+    IcEst = IcEst_trailer;
+  }
+  if(IcEst === null || IcEst <= 0) IcEst = 0.3 * Imax;   // last-resort default
+
+  // ── Step 2: define sub-gap window strictly below Ic ──
+  //   Target: |I| < 0.7 · Ic_est (comfortably below the transition, leaving
+  //   margin for Ic-estimation error). But also require at least some samples:
+  //   if the window is too narrow, fall back to fewer samples rather than
+  //   widening (which would pollute with normal data).
+  const subGapThr = 0.7 * IcEst;
+
+  // ── Step 3: identify sub-gap samples by V (not I) ──
+  //
+  // A sample is truly sub-gap if its V is within some tolerance of the
+  // baseline. This works in all regimes:
+  //   - Imax<Ic junctions: ALL samples are sub-gap (great, big n → very
+  //     precise data mean)
+  //   - Large Ic with small ohmic branch: ~half the samples are sub-gap
+  //   - Tiny Ic: only 2-3 samples are sub-gap, but they're genuinely clean
+  //
+  // The tolerance we use must be larger than the sample noise but smaller
+  // than a typical transition step. We use: tol = max(20·σ_typical, 1 mV).
+  // 20σ gives a very safe margin from the noise floor; 1 mV floor handles
+  // cases where σ is tiny (<50 µV).
+  //
+  // We need a seed baseline to do this test. Use the SINGLE point closest
+  // to I=0 of this branch. Even that single point is guaranteed to be
+  // sub-gap, because the MSU sweep starts at I=0 (first positive sample)
+  // or I=−Δ (first negative sample) — and either way |I| is smaller than
+  // the smallest reasonable Ic. Using just one point is safer than averaging
+  // 3, because a median over 3 can be corrupted by a transition into the
+  // 2nd or 3rd sample when Ic is tiny.
+  // If no branch-specific point exists, use the nearest-to-zero point of
+  // either sign (happens for single-branch-only inputs).
+  // If the trailer is available AND its σ looks sane AND it agrees with
+  // the data seed within a generous tolerance, prefer the trailer (more
+  // precise).
+  function seedForBranch(branch){
+    const trV = branch === '+' ? trailerVoP : trailerVoM;
+    const trStd = branch === '+' ? stdP : stdM;
+
+    // Find single closest-to-zero data point on this branch
+    let bestIdx = -1, bestAbs = Infinity;
+    for(let j=0;j<I.length;j++){
+      const matches = branch === '+' ? (I[j] >= 0) : (I[j] <= 0);
+      if(!matches) continue;
+      const a = Math.abs(I[j]);
+      if(a < bestAbs){ bestAbs = a; bestIdx = j; }
+    }
+    // If no branch-specific point found, use overall closest-to-zero
+    if(bestIdx < 0){
+      for(let j=0;j<I.length;j++){
+        const a = Math.abs(I[j]);
+        if(a < bestAbs){ bestAbs = a; bestIdx = j; }
+      }
+    }
+    const dataSeed = bestIdx >= 0 ? V[bestIdx] : null;
+
+    // If trailer is absent or has pathological σ, use data seed
+    const allStds = [stdP, stdM].filter(s => isFinite(s) && s > 0);
+    const medianStd = allStds.length ? allStds.sort((a,b)=>a-b)[Math.floor(allStds.length/2)] : typSigma;
+    const stdThresh = Math.max(5*medianStd, 2e-3);
+    if(trV === null || !isFinite(trV) || !(trStd < stdThresh)){
+      return dataSeed !== null
+        ? { v: dataSeed, source: 'near-zero' }
+        : { v: 0, source: 'none' };
+    }
+
+    // Both available — if they disagree by a large amount (> 5 mV, a real
+    // drift signal between pre-sweep and actual sweep), distrust the
+    // trailer. Use the single-point data seed (still susceptible to noise,
+    // but won't be wildly wrong like a stale trailer can be).
+    if(dataSeed !== null && Math.abs(trV - dataSeed) > 5e-3){
+      return { v: dataSeed, source: 'near-zero (trailer stale)' };
+    }
+    return { v: trV, source: 'trailer' };
+  }
+
+  const seedP = seedForBranch('+');
+  const seedM = seedForBranch('-');
+  // Tolerance for "sub-gap" classification
+  const tolP = Math.max(20 * (stdP || typSigma), 1e-3);
+  const tolM = Math.max(20 * (stdM || typSigma), 1e-3);
+  // Clamp tolerance to avoid runaway on bad trailers (stdM can be huge)
+  const tolCap = 2e-3;
+  const tolP_eff = Math.min(tolP, tolCap);
+  const tolM_eff = Math.min(tolM, tolCap);
+
+  // Classify each data point as sub-gap or not, per branch, using V-distance
+  // from the seed baseline. Collect the sub-gap V values for averaging.
+  let sumP=0, nP=0, sumM=0, nM=0;
+  for(let j=0;j<I.length;j++){
+    if(I[j] >= 0){
+      if(Math.abs(V[j] - seedP.v) < tolP_eff){ sumP += V[j]; nP++; }
+    } else {
+      if(Math.abs(V[j] - seedM.v) < tolM_eff){ sumM += V[j]; nM++; }
+    }
+  }
+  const dataVoP = nP >= 2 ? sumP/nP : null;
+  const dataVoM = nM >= 2 ? sumM/nM : null;
+
+  // ── Step 4: pick final V₀ per branch ──
+  //
+  // With the V-threshold sub-gap classification, `dataVoP/M` is computed
+  // from ONLY truly sub-gap samples (no transition contamination), so we
+  // can trust it whenever we have enough samples. Strategy:
+  //
+  //   - If ≥ 5 sub-gap samples, the data mean has very small statistical
+  //     error, so use it (this catches real drift between pre-sweep and
+  //     actual sweep).
+  //   - If < 5 sub-gap samples AND trailer σ looks sane AND trailer is not
+  //     "stale" (agrees with the near-zero seed), use trailer.
+  //   - Else use the near-zero seed (median of 3 points closest to I=0
+  //     of the relevant branch), which is always clean sub-gap data.
+  const MIN_SUBGAP_N = 5;
+  function pickV0(dataV, trailerV, sigma, n, sigmaOK, seed){
+    if(dataV !== null && n >= MIN_SUBGAP_N){
+      // Enough clean sub-gap samples: the data mean is reliable and catches drift.
+      return dataV;
+    }
+    // Few sub-gap samples. Trust trailer only if both its σ is healthy AND
+    // it's not stale (i.e. seed came from trailer, not "stale"/"near-zero").
+    if(trailerV !== null && isFinite(trailerV) && sigmaOK && seed.source === 'trailer'){
+      return trailerV;
+    }
+    // Trailer is untrustworthy. Prefer dataV if we have any, else the
+    // near-zero seed (which is itself based on the first few samples —
+    // always sub-gap by construction).
+    if(dataV !== null) return dataV;
+    if(seed.v !== 0 || seed.source !== 'none') return seed.v;
+    if(trailerV !== null && isFinite(trailerV)) return trailerV;  // last resort
+    return 0;
+  }
+
+  // Flag "sane" trailers
+  const allStdsArr = [stdP, stdM].filter(s => isFinite(s) && s > 0);
+  const medianStd_final = allStdsArr.length ? allStdsArr.sort((a,b)=>a-b)[Math.floor(allStdsArr.length/2)] : typSigma;
+  const stdThresh_final = Math.max(5*medianStd_final, 2e-3);
+  const sigmaOK_P = stdP > 0 && stdP < stdThresh_final;
+  const sigmaOK_M = stdM > 0 && stdM < stdThresh_final;
+
+  const VbP = pickV0(dataVoP, trailerVoP, stdP, nP, sigmaOK_P, seedP);
+  const VbM = pickV0(dataVoM, trailerVoM, stdM, nM, sigmaOK_M, seedM);
+
+  // If neither trailer nor data gave us anything, fall back to V@I=0
+  let finalVbP = VbP, finalVbM = VbM;
+  if(!isFinite(finalVbP) || !isFinite(finalVbM)){
+    const zi = I.findIndex(i=>Math.abs(i)<1e-12);
+    const vb = zi>=0 ? V[zi] : 0;
+    if(!isFinite(finalVbP)) finalVbP = vb;
+    if(!isFinite(finalVbM)) finalVbM = vb;
+  }
+
+  const Vc = V.map((v,j) => v - (I[j] >= 0 ? finalVbP : finalVbM));
+  return {
+    Vc,
+    Vb: 0.5*(finalVbP + finalVbM),
+    VbP: finalVbP, VbM: finalVbM,
+    dataVoP, dataVoM,
+    trailerVoP, trailerVoM,
+    IcEst,
+    subGapThr,
+    nSubGapP: nP, nSubGapM: nM,
+    fromTrailer: !!(trailer && isFinite(trailerVoP)),
+    fromData: dataVoP !== null || dataVoM !== null,
+    seedSourceP: seedP.source,
+    seedSourceM: seedM.source,
+    // Flag which branch used which source (derive from actual picked value)
+    sourceP: (trailerVoP !== null && Math.abs(finalVbP - trailerVoP) < 1e-9) ? "trailer"
+           : (dataVoP !== null && Math.abs(finalVbP - dataVoP) < 1e-9) ? "data"
+           : (Math.abs(finalVbP - seedP.v) < 1e-9) ? "seed("+seedP.source+")" : "fallback",
+    sourceM: (trailerVoM !== null && Math.abs(finalVbM - trailerVoM) < 1e-9) ? "trailer"
+           : (dataVoM !== null && Math.abs(finalVbM - dataVoM) < 1e-9) ? "data"
+           : (Math.abs(finalVbM - seedM.v) < 1e-9) ? "seed("+seedM.source+")" : "fallback",
+  };
+}
+
+// ─── Per-curve linear Rn from ohmic tail ──────────────────────────────────
+// Linear fit of V(I) on points with |I| >= topFrac · Imax. Median of + and −
+// branch slopes (if data is truly ohmic on both sides they'll agree to ~noise).
+// Returns the slope in V/A. Caller decides what to do with it (use as seed,
+// or lock in as fixed Rn for the nonlinear fit).
+function perCurveRn(I, Vc, topFrac){
+  topFrac = topFrac || 0.7;
+  const Imax = Math.max(...I.map(Math.abs));
+  const thr  = topFrac * Imax;
+  const slopes = [];
+  for(const sign of [+1, -1]){
+    const xs=[], ys=[];
+    for(let j=0;j<I.length;j++){
+      if(Math.sign(I[j]) === sign && Math.abs(I[j]) >= thr){
+        xs.push(I[j]); ys.push(Vc[j]);
+      }
+    }
+    if(xs.length < 3) continue;
+    let sx=0,sy=0,sxx=0,sxy=0;
+    for(let j=0;j<xs.length;j++){ sx+=xs[j]; sy+=ys[j]; sxx+=xs[j]*xs[j]; sxy+=xs[j]*ys[j]; }
+    const n=xs.length, det=n*sxx-sx*sx;
+    if(Math.abs(det)<1e-30) continue;
+    const slope = (n*sxy - sx*sy)/det;
+    if(isFinite(slope) && slope>0) slopes.push(slope);
+  }
+  if(!slopes.length) return null;
+  if(slopes.length===1) return slopes[0];
+  return 0.5*(slopes[0]+slopes[1]);
+}
+
+// Batch-level Rn (median of per-curve ohmic slopes across high-|B| curves).
+// Used only as a fallback / sanity reference, not the primary quantity now.
+function estRn(curves){
+  const sorted=[...curves].sort((a,b)=>Math.abs(b.B)-Math.abs(a.B));
+  const n=Math.max(1,Math.ceil(0.2*sorted.length)),slopes=[];
+  for(let k=0;k<n;k++){
+    const c=sorted[k];
+    const bc=baseCorr(c.I,c.V,c.trailer);
+    const r=perCurveRn(c.I, bc.Vc, 0.7);
+    if(r) slopes.push(r);
+  }
+  if(!slopes.length) return 1;
+  slopes.sort((a,b)=>a-b);
+  return slopes[Math.floor(slopes.length/2)];
+}
+
+// ─── Pattern-median Rn (for rescuing large-Ic curves) ────────────────────
+// When a user switches to "init" or "fixed" Rn mode, the natural value to
+// seed/lock is the MEDIAN Rn across the well-constrained curves in the
+// batch — specifically, curves with |Ic| small enough that the ohmic tail
+// is clearly separable. This function picks curves where Ic(trailer-or-
+// threshold) is below some fraction of Imax, extracts RnLin from each,
+// and returns their median.
+function patternMedianRn(curves, IcFrac){
+  IcFrac = IcFrac || 0.5;   // curves with Ic < 50% Imax are "well-constrained"
+  const slopes = [];
+  for(const c of curves){
+    if(!c || !c.I || c.I.length < 5) continue;
+    const Imax = Math.max(...c.I.map(Math.abs));
+    // Try trailer Ic first; else estimate from where |V-V0| first exceeds 10 µV
+    let Ic = null;
+    if(c.trailer && (isFinite(c.trailer.IcP) || isFinite(c.trailer.IcM))){
+      const picks = [];
+      if(isFinite(c.trailer.IcP)) picks.push(Math.abs(c.trailer.IcP));
+      if(isFinite(c.trailer.IcM)) picks.push(Math.abs(c.trailer.IcM));
+      if(picks.length) Ic = Math.min(...picks);
+    }
+    if(Ic === null){
+      const bc = baseCorr(c.I, c.V, c.trailer);
+      for(let j=0;j<c.I.length;j++){
+        if(Math.abs(bc.Vc[j]) > 1e-5){ Ic = Math.abs(c.I[j]); break; }
+      }
+    }
+    // Only use this curve for Rn estimation if Ic is well inside Imax
+    if(Ic !== null && Ic < IcFrac * Imax){
+      const bc = baseCorr(c.I, c.V, c.trailer);
+      const r = perCurveRn(c.I, bc.Vc, 0.7);
+      if(r && isFinite(r) && r > 0) slopes.push(r);
+    }
+  }
+  if(!slopes.length) return null;
+  slopes.sort((a,b)=>a-b);
+  return slopes[Math.floor(slopes.length/2)];
+}
+
+// ─── Derivative-method seed for Ic ────────────────────────────────────────
+// Smooth dV/dI using a centred-difference with a moving-average window of width
+// `win`. Walk outward from I=0 and flag the first I where dV/dI exceeds a
+// fraction `thrFrac` of the ohmic-branch Rn. Done separately for + and − I.
+function seedIcFromDeriv(I, Vc, Rn, thrFrac, win){
+  thrFrac = thrFrac || 0.3;
+  win     = win     || 5;
+  const n = I.length;
+  // Sort indices by I ascending for a clean derivative
+  const ord = I.map((_,k)=>k).sort((a,b)=>I[a]-I[b]);
+  const Is = ord.map(k=>I[k]);
+  const Vs = ord.map(k=>Vc[k]);
+  // Central-difference dV/dI
+  const d = new Array(n).fill(NaN);
+  for(let k=1;k<n-1;k++){
+    const dI = Is[k+1] - Is[k-1];
+    if(Math.abs(dI) > 1e-30) d[k] = (Vs[k+1] - Vs[k-1]) / dI;
+  }
+  d[0]=d[1]; d[n-1]=d[n-2];
+  // Boxcar smooth
+  const ds = new Array(n).fill(NaN);
+  const half = Math.floor(win/2);
+  for(let k=0;k<n;k++){
+    let s=0, c=0;
+    for(let j=k-half;j<=k+half;j++){
+      if(j<0||j>=n||!isFinite(d[j])) continue;
+      s += d[j]; c++;
+    }
+    ds[k] = c>0 ? s/c : NaN;
+  }
+  // Walk: find first Is[k] > 0 where ds > thrFrac * Rn
+  const thr = thrFrac * Math.abs(Rn);
+  let icP = null, icM = null;
+  for(let k=0;k<n;k++){
+    if(Is[k] > 0 && isFinite(ds[k]) && ds[k] > thr){ icP = Is[k]; break; }
+  }
+  for(let k=n-1;k>=0;k--){
+    if(Is[k] < 0 && isFinite(ds[k]) && ds[k] > thr){ icM = Is[k]; break; }
+  }
+  return { IcP: icP, IcM: icM };
+}
+
+// ─── Two-stage RSJ fit with selectable Rn mode ────────────────────────────
+// Rn handling:
+//   mode "auto":    use per-curve linear fit. Rn floats in a ±50% window
+//                   around it. Good for low/medium Ic curves where the
+//                   ohmic tail extends well beyond Ic.
+//   mode "init":    use `rnFixed` as the SEED. Rn floats freely (only
+//                   constrained to be > 0 and < 10× RnStar as a sanity
+//                   bound). Good when you have a reference Rn from a
+//                   low-Ic curve but want to let it adapt.
+//   mode "fixed":   Lock Rn at `rnFixed`. Fit only for Ic and V0res.
+//                   Essential for large-Ic curves where Ic and Rn are
+//                   degenerate in the data.
+// All modes use the derivative method or a 1D grid search for the Ic seed
+// when one isn't supplied explicitly.
+// sigmaV (optional) gives per-point V uncertainty for weighted χ².
+function fitRSJ(I, V, RnS, opts){
+  opts = opts || {};
+  const mode = opts.mode || "auto";            // "auto" | "init" | "fixed"
+  const rnFixed = opts.rnFixed;                // user-supplied Rn in V/A
+  const IcSeed = opts.IcSeed;
+  const sigmaV = opts.sigmaV;
+  const trailer = opts.trailer;
+
+  const bc = baseCorr(I, V, trailer);
+  const Vc = bc.Vc;
+  const Im = Math.max(...I.map(Math.abs));
+
+  // Stage 1: per-curve linear Rn (used as center for "auto" mode, and as
+  // a diagnostic in all modes)
+  const RnLin = perCurveRn(I, Vc, 0.7);
+
+  // Resolve Rn center + window based on mode
+  let RnCenter, rl, rh, fixedRn = false;
+  if(mode === "fixed" && isFinite(rnFixed) && rnFixed > 0){
+    RnCenter = rnFixed;
+    rl = rnFixed; rh = rnFixed;
+    fixedRn = true;
+  } else if(mode === "init" && isFinite(rnFixed) && rnFixed > 0){
+    RnCenter = rnFixed;
+    // Wide bounds — allow up to 10× or down to 0.1× of user seed
+    rl = RnCenter * 0.1;
+    rh = RnCenter * 10;
+  } else {
+    // "auto" mode — use per-curve linear fit if good, else fall back to RnS
+    RnCenter = (RnLin && isFinite(RnLin) && RnLin > 0) ? RnLin : RnS;
+    rl = RnCenter * 0.5;
+    rh = RnCenter * 1.5;
+  }
+
+  // Seed Ic
+  let ic0;
+  if(IcSeed != null && isFinite(IcSeed) && IcSeed > 0){
+    ic0 = Math.min(IcSeed, 0.95*Im);
+  } else {
+    const derivSeed = seedIcFromDeriv(I, Vc, RnCenter, 0.3, 5);
+    if(derivSeed.IcP && derivSeed.IcP > 0){
+      ic0 = Math.min(derivSeed.IcP, 0.95*Im);
+    } else {
+      let best = 1/0;
+      for(let k=1;k<300;k++){
+        const ic = k/300 * 0.95 * Im;
+        let c=0;
+        for(let j=0;j<I.length;j++){
+          const r = Vc[j] - rsjV(I[j], ic, RnCenter, 0);
+          c += r*r;
+        }
+        if(c<best){ best=c; ic0=ic; }
+      }
+    }
+  }
+
+  // Error weights
+  const sigma = (sigmaV && isFinite(sigmaV) && sigmaV > 0) ? sigmaV : 1;
+  const invs2 = 1 / (sigma*sigma);
+
+  let res;
+  if(fixedRn){
+    // Rn locked: only fit Ic and V0res
+    const cf = p => {
+      const [ic, v0] = p;
+      if(ic<0 || ic>0.95*Im) return 1e20;
+      let c=0;
+      for(let j=0;j<I.length;j++){
+        const r = Vc[j] - rsjV(I[j], ic, rnFixed, v0);
+        c += r*r * invs2;
+      }
+      return c;
+    };
+    res = nelderMead(cf, [ic0, 0], {
+      maxIter: 2500,
+      bounds: [[0, -5e-6], [0.95*Im, 5e-6]]
+    });
+    res = { x: [res.x[0], rnFixed, res.x[1]], cost: res.cost };
+  } else {
+    const cf = p => {
+      const [ic, rn, v0] = p;
+      if(ic<0 || ic>0.95*Im || rn<rl || rn>rh) return 1e20;
+      let c=0;
+      for(let j=0;j<I.length;j++){
+        const r = Vc[j] - rsjV(I[j], ic, rn, v0);
+        c += r*r * invs2;
+      }
+      return c;
+    };
+    res = nelderMead(cf, [ic0, RnCenter, 0], {
+      maxIter: 2500,
+      bounds: [[0, rl, -5e-6], [0.95*Im, rh, 5e-6]]
+    });
+  }
+  // Degrees of freedom: 2 if Rn fixed, 3 otherwise
+  const dof = I.length - (fixedRn ? 2 : 3);
+  const chi2_red = res.cost / Math.max(1, dof);
+
+  return {
+    Ic: res.x[0], Rn: res.x[1], V0: res.x[2],
+    Vb: bc.Vb, VbP: bc.VbP, VbM: bc.VbM,
+    baseFromTrailer: bc.fromTrailer,
+    baseFromData: bc.fromData,
+    dataVoP: bc.dataVoP, dataVoM: bc.dataVoM,
+    trailerVoP: bc.trailerVoP, trailerVoM: bc.trailerVoM,
+    RnLin, RnMode: mode, RnFixedFlag: fixedRn,
+    sigma, chi2_red,
+    cost: res.cost,
+    Vc
+  };
+}
+
+function dlCSV(name,csv){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=name;a.style.display="none";document.body.appendChild(a);a.click();setTimeout(()=>{document.body.removeChild(a)},300)}
+
+// ═══════════════ STATE ═══════════════
+const ST={
+  stage:0,
+  plusRaw:null, minusRaw:null,   // filtered curves for the review pipeline
+  unit:"Oe",
+  RnStar:null,
+  rnMode:"auto",               // "auto" | "init" | "fixed"
+  rnFixed:null,                // user-supplied Rn in V/A (when mode !== "auto")
+  plusAll:null, minusAll:null, plusSeq:[], minusSeq:[], plusRange:[0,0], minusRange:[0,0],
+  msuFiles:[],                   // [{name, B, I, V, header, trailer}]
+  order:[], pos:0, fits:new Map(), curIc:0, curRn:0, curV0:0,
+  diodeMode:"free",
+  airy:{lambdaL:100,tTop:150,tBot:60,dBarrier:13,w:3,HoffP:0,HoffM:0,Ic0p:1,Ic0m:1,signMode:"pluspos"},
+  charts:{},
+  // Error-weighted χ² from STDEV_Vo when available
+  useWeightedFit:true,
+};
+
+function parseMSU(text){
+  const lines=text.replace(/\r\n/g,"\n").split("\n");
+  if(lines.length<5)return null;
+
+  // ── Header: extract whatever is present ──
+  let B=null, coilConstant=null, currentRange=null, vset=null, vfin=null;
+  let dataStart=-1;
+  const headerScan = Math.min(15, lines.length);
+  for(let i=0;i<headerScan;i++){
+    const ln = lines[i];
+    const mH = ln.match(/^H\s+(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/);
+    if(mH && B===null) B=parseFloat(mH[1]);
+    const mC = ln.match(/Coil\s*Constant\s*:\s*(-?\d+(?:\.\d+)?)/i);
+    if(mC) coilConstant=parseFloat(mC[1]);
+    const mR = ln.match(/Current\s*Range\s*:\s*(-?\d+(?:\.\d+)?)/i);
+    if(mR) currentRange=parseFloat(mR[1]);
+    const mV = ln.match(/Vset\s+(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*,\s*Vfin\s+(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/i);
+    if(mV){ vset=parseFloat(mV[1]); vfin=parseFloat(mV[2]); }
+    if(/current/i.test(ln) && /voltage/i.test(ln)){ dataStart=i+1; break; }
+  }
+  if(B===null) B=0;
+  if(dataStart<0) dataStart=4;  // fallback
+
+  // ── Data rows + trailer scan ──
+  const Iraw=[], Vraw=[];
+  let trailerVoP=null, trailerVoM=null;           // raw numeric (Volts per trailer)
+  let trailerSTDP=null, trailerSTDM=null;
+  let trailerIcP=null, trailerIcM=null;           // raw numeric (Amps per trailer)
+  for(let i=dataStart;i<lines.length;i++){
+    const raw = lines[i];
+    const ln = raw.trim();
+    if(!ln) continue;
+
+    // Trailer lines
+    const mVp = ln.match(/Vo\(\+\)\)\s*(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*STDEV[_]?Vo\(\+\)\s*(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/);
+    if(mVp){ trailerVoP=parseFloat(mVp[1]); trailerSTDP=parseFloat(mVp[2]); continue; }
+    const mVm = ln.match(/Vo\(-\)\)\s*(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*STDEV[_]?Vo\(-\)\s*(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/);
+    if(mVm){ trailerVoM=parseFloat(mVm[1]); trailerSTDM=parseFloat(mVm[2]); continue; }
+    const mIp = ln.match(/Ic\(\+\)\s+(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/);
+    if(mIp){ trailerIcP=parseFloat(mIp[1]); continue; }
+    const mIm = ln.match(/Ic\(-\)\s+(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)/);
+    if(mIm){ trailerIcM=parseFloat(mIm[1]); continue; }
+
+    // Data
+    const parts = ln.split(/\s+/);
+    if(parts.length<2) continue;
+    const ci=parseFloat(parts[0]), vi=parseFloat(parts[1]);
+    if(!isFinite(ci)||!isFinite(vi)) continue;
+    Iraw.push(ci); Vraw.push(vi);
+  }
+  if(Iraw.length<5) return null;
+
+  // ── Unit harmonization ──
+  // Data column header says (mV) but is actually volts of amplified SQUID output
+  // for real MSU instrument. We store internally in SI (A, V) with mA→A, mV→V
+  // conversion to match the rest of the codebase.
+  const I = Iraw.map(v=>v*1e-3);   // mA → A
+  const V = Vraw.map(v=>v*1e-3);   // mV → V  (applet stays in SI)
+
+  // Trailer Vo values: the file writes them in VOLTS while the data column says
+  // mV. That's a documented inconsistency in the measurement software. After our
+  // ×1e-3 on the data and IDENTITY on the Vo, the Vo is a factor of 1000 smaller
+  // than the sub-gap data. We detect this by comparing to the early (sub-gap)
+  // voltage mean and scaling the Vo up when it's 1000× too small. Future versions
+  // of the measurement software may fix this — so we detect dynamically rather
+  // than hard-coding.
+  let voP=null, voM=null, stdP=null, stdM=null;
+  if(trailerVoP !== null){
+    // Estimate sub-gap V from the first ~8 data points (typically near I=0 at
+    // start of sweep)
+    const nearZero = [];
+    for(let k=0;k<Math.min(I.length, 16);k++){
+      if(Math.abs(I[k]) < 0.01*Math.max(...I.map(Math.abs))) nearZero.push(V[k]);
+    }
+    const subgapMean = nearZero.length ? nearZero.reduce((a,b)=>a+b,0)/nearZero.length : 0;
+    // If trailer Vo appears ~1000× smaller than sub-gap mean, scale it up
+    const ratio = Math.abs(subgapMean) > 1e-12 ? Math.abs(trailerVoP / subgapMean) : 1;
+    const scale = (ratio > 1e-4 && ratio < 4e-3) ? 1000 : 1;  // catches the ×1e-3 case
+    voP = trailerVoP * scale;
+    voM = trailerVoM !== null ? trailerVoM * scale : null;
+    stdP = trailerSTDP !== null ? trailerSTDP * scale : null;
+    stdM = trailerSTDM !== null ? trailerSTDM * scale : null;
+  }
+
+  return {
+    B, I, V,
+    header: { coilConstant, currentRange, vset, vfin },
+    trailer: {
+      VoP: voP, VoM: voM,
+      stdP, stdM,
+      IcP: trailerIcP, IcM: trailerIcM,   // already in Amps per trailer
+    }
+  };
+}
+
+function buildMSUdata(){
+  const plusCurves=[],minusCurves=[],plusSeq=[],minusSeq=[];
+  const sorted=[...ST.msuFiles].sort((a,b)=>a.B-b.B);
+  for(const f of sorted){
+    const pos=[],neg=[];
+    for(let j=0;j<f.I.length;j++){
+      if(f.I[j]>=0) pos.push({I:f.I[j],V:f.V[j]});
+      else neg.push({I:f.I[j],V:f.V[j]});
+    }
+    pos.sort((a,b)=>a.I-b.I); neg.sort((a,b)=>a.I-b.I);
+    // For per-branch trailer use, we attach the trailer to both but only the
+    // relevant half is used during baseCorr per-branch subtraction.
+    if(pos.length>3) plusCurves.push({B:f.B, I:pos.map(p=>p.I), V:pos.map(p=>p.V), trailer:f.trailer, header:f.header, source:f.name});
+    if(neg.length>3) minusCurves.push({B:f.B, I:neg.map(p=>p.I), V:neg.map(p=>p.V), trailer:f.trailer, header:f.header, source:f.name});
+    if(pos.length>3) plusSeq.push(f.B);
+    if(neg.length>3) minusSeq.push(f.B);
+  }
+  const mkAll=(curves,seq)=>({curves,unit:"Oe",seq,stepCurves:curves.map(c=>({B:c.B,I:[...c.I],V:[...c.V],trailer:c.trailer,header:c.header,source:c.source}))});
+  ST.plusAll=mkAll(plusCurves,plusSeq);
+  ST.minusAll=mkAll(minusCurves,minusSeq);
+  ST.plusSeq=plusSeq; ST.minusSeq=minusSeq;
+  ST.plusRange=[0,Math.max(0,plusSeq.length-1)];
+  ST.minusRange=[0,Math.max(0,minusSeq.length-1)];
+  ST.unit="Oe";
+}
+
+// ═══════════════ CHARTS ═══════════════
+function destroyCharts(){Object.values(ST.charts).forEach(c=>{try{c.destroy()}catch(e){}});ST.charts={}}
+
+function makeScatter(canvasId,xData,datasets,xLabel,yLabel,opts){
+  const canvas=document.getElementById(canvasId);if(!canvas)return null;
+  const cfg={type:"scatter",data:{datasets:datasets.map(d=>({
+    label:d.label,data:d.x.map((x,i)=>({x,y:d.y[i]})),
+    backgroundColor:d.color||"#2563eb",borderColor:d.borderColor||d.color||"#2563eb",
+    pointRadius:d.radius||3,pointStyle:d.style||"circle",showLine:!!d.line,
+    borderWidth:d.lineWidth||2,fill:false,order:d.order||1,tension:0
+  }))},options:{responsive:true,maintainAspectRatio:false,animation:false,
+    plugins:{legend:{display:opts?.legend!==false,labels:{color:"#7a5a5c",font:{size:10,family:"'IBM Plex Sans',sans-serif"},boxWidth:12}},
+      tooltip:{titleFont:{family:"'IBM Plex Mono',monospace",size:10},bodyFont:{family:"'IBM Plex Mono',monospace",size:10},backgroundColor:"#fff",titleColor:"#501214",bodyColor:"#2a0d0f",borderColor:"#d4c4b0",borderWidth:1}},
+    scales:{x:{title:{display:!!xLabel,text:xLabel,color:"#7a5a5c",font:{size:10,family:"'IBM Plex Sans',sans-serif"}},ticks:{color:"#7a5a5c",font:{size:9}},grid:{color:"rgba(212,196,176,0.5)"}},
+      y:{title:{display:!!yLabel,text:yLabel,color:"#7a5a5c",font:{size:10,family:"'IBM Plex Sans',sans-serif"}},ticks:{color:"#7a5a5c",font:{size:9}},grid:{color:"rgba(212,196,176,0.5)"}}}}};
+  if(opts?.yZero)cfg.options.plugins.annotation={annotations:{zero:{type:"line",yMin:0,yMax:0,borderColor:"#b5a99a",borderDash:[4,4]}}};
+  const ch=new Chart(canvas,cfg);ST.charts[canvasId]=ch;return ch;
+}
+
+// ═══════════════ RENDER ═══════════════
+const $=id=>document.getElementById(id);
+function h(tag,props,...ch){const el=document.createElement(tag);if(props)Object.entries(props).forEach(([k,v])=>{if(k==="class")el.className=v;else if(k.startsWith("on"))el.addEventListener(k.slice(2).toLowerCase(),v);else if(k==="style"&&typeof v==="object")Object.assign(el.style,v);else el.setAttribute(k,v)});ch.flat().forEach(c=>{if(c==null)return;el.appendChild(typeof c==="string"?document.createTextNode(c):c)});return el}
+
+function renderStageBar(){
+  const sb=$("stagebarInner");sb.innerHTML="";
+  ["Upload","Sweeps","IV Review","Summary","Fraunhofer","Export"].forEach((s,i)=>{
+    const label=(i<ST.stage?"":(i+1)+". ")+s;
+    const b=h("button",{class:"stagebtn"+(ST.stage===i?" active":"")+(i<ST.stage?" done":"")},label);
+    b.onclick=()=>{if(i<=ST.stage){ST.stage=i;render()}};sb.appendChild(b)});
+  const rt=$("rnTag");if(ST.RnStar){rt.classList.remove("hide");rt.textContent="Rn★ = "+(ST.RnStar*1e3).toFixed(3)+" mΩ"}else rt.classList.add("hide")}
+
+function render(){
+  destroyCharts();renderStageBar();const m=$("main");m.innerHTML="";
+  if(ST.stage===0)renderUpload(m);
+  else if(ST.stage===1)renderSweepSelect(m);
+  else if(ST.stage===2)renderReview(m);
+  else if(ST.stage===3)renderSummary(m);
+  else if(ST.stage===4)renderFraunhofer(m);
+  else if(ST.stage===5)renderExport(m);
+}
+
+// ═══════════════ STAGE 0 ═══════════════
+function renderUpload(m){
+  const wrap=h("div",{style:{maxWidth:"600px",margin:"28px auto"}});
+
+  // ── MSU DAT file loader (sole input format) ──
+  const dz=h("div",{class:"dropzone"},h("div",{style:{fontSize:"28px",marginBottom:"10px"}},"⚡"),
+    h("div",{style:{fontSize:"13px",color:"var(--maroon)"}},"Drop all .DAT files (one per field value)"),
+    h("div",{style:{fontSize:"10px"}},"MSU format: H header, Current(mA)/Voltage(mV) columns, both ± branches per file"));
+  dz.ondragover=e=>e.preventDefault();
+  dz.ondrop=e=>{e.preventDefault();loadMSUFiles([...e.dataTransfer.files])};
+  wrap.appendChild(dz);
+
+  const btns=h("div",{style:{display:"flex",gap:"8px",justifyContent:"center",marginTop:"14px"}});
+  const fi=h("input",{type:"file",accept:".dat,.DAT,.txt",multiple:true,style:{display:"none"}});
+  fi.onchange=e=>{if(e.target.files.length)loadMSUFiles([...e.target.files])};
+  const fb=h("button",{class:"btn"},ST.msuFiles.length?"✓ "+ST.msuFiles.length+" files loaded":"Load DAT files...");
+  if(ST.msuFiles.length){fb.style.borderColor="#2e7d32";fb.style.color="#2e7d32"}
+  fb.onclick=()=>fi.click();btns.append(fi,fb);
+  wrap.appendChild(btns);
+
+  if(ST.msuFiles.length>0){
+    const info=h("div",{class:"panel",style:{marginTop:"12px",fontSize:"10px",maxHeight:"200px",overflowY:"auto"}});
+    const sorted=[...ST.msuFiles].sort((a,b)=>a.B-b.B);
+    const nTrailer = ST.msuFiles.filter(f=>f.trailer && (f.trailer.VoP !== null || f.trailer.IcP !== null)).length;
+    const nVo = ST.msuFiles.filter(f=>f.trailer && f.trailer.VoP !== null).length;
+    info.appendChild(h("div",{style:{fontWeight:600,color:"var(--maroon)",marginBottom:"4px"}},
+      ST.msuFiles.length+" files · B: "+sorted[0].B.toFixed(1)+" → "+sorted[sorted.length-1].B.toFixed(1)+" Oe"));
+    if(nTrailer > 0){
+      info.appendChild(h("div",{style:{color:"var(--dim)",marginBottom:"4px"}},
+        nTrailer + "/" + ST.msuFiles.length + " files have measurement-software trailer data · " +
+        nVo + " have pre-sweep V₀"));
+    } else {
+      info.appendChild(h("div",{style:{color:"#c62828",marginBottom:"4px"}},
+        "No trailer data found — will use data-based V₀ estimate and unit fit weights"));
+    }
+    const list=sorted.map(f=>f.B.toFixed(1)+" Oe ("+f.I.length+"pt)").join(" · ");
+    info.appendChild(h("div",{style:{color:"var(--dim)",fontSize:"9px"}},list));
+    wrap.appendChild(info);
+
+    const cfg=h("div",{class:"center",style:{marginTop:"16px"}});
+    const go=h("button",{class:"btn-a"},"Select Sweeps →");
+    go.onclick=()=>{buildMSUdata();ST.stage=1;render()};
+    cfg.appendChild(go);wrap.appendChild(cfg);
+  }
+  m.appendChild(wrap);
+}
+
+function loadMSUFiles(files){
+  let pending=files.length;
+  const results=[];
+  files.forEach(f=>{
+    const r=new FileReader();
+    r.onload=e=>{
+      const parsed=parseMSU(e.target.result);
+      if(parsed) results.push({name:f.name,...parsed});
+      pending--;
+      if(pending===0){ST.msuFiles=results;render()}
+    };
+    r.readAsText(f);
+  });
+}
+
+// ═══════════════ STAGE 1: SWEEP SELECT ═══════════════
+function renderSweepSelect(m){
+  m.appendChild(h("div",{style:{fontSize:"13px",fontWeight:700,color:"var(--maroon)",marginBottom:"10px"}},"Sweep Selection"));
+  m.appendChild(h("div",{style:{fontSize:"10px",color:"var(--dim)",marginBottom:"10px"}},"Select the range of steps (I-V curves in acquisition order) to process. Use this to pick forward or reverse field sweeps."));
+
+  function makePanel(label,seq,range,setRange,canvasId,color){
+    const p=h("div",{class:"panel mb8"});
+    const dir=seq.length>1?(seq[0]>seq[seq.length-1]?"↘ descending":"↗ ascending"):"";
+    // Find turning points
+    const turns=[];for(let i=1;i<seq.length-1;i++){if((seq[i]-seq[i-1])*(seq[i+1]-seq[i])<0)turns.push({step:i,B:seq[i]})}
+    const info=label+" · "+seq.length+" steps · B: "+seq[0]+" → "+seq[seq.length-1]+" "+ST.unit;
+    p.appendChild(h("div",{style:{fontSize:"11px",fontWeight:600,color,"marginBottom":"4px"}},info));
+    if(turns.length){p.appendChild(h("div",{style:{fontSize:"10px",color:"var(--dim)",marginBottom:"4px"}},
+      "Turning point"+(turns.length>1?"s":"")+": "+turns.map(t=>"step "+t.step+" (B="+t.B+")").join(", ")))}
+
+    const cw=h("div",{class:"chart-wrap",style:{height:"140px"}});cw.appendChild(h("canvas",{id:canvasId}));p.appendChild(cw);
+
+    const controls=h("div",{class:"flex mt6"});
+    controls.appendChild(h("label",{class:"lbl",style:{marginBottom:0,marginRight:"4px"}},"Start step:"));
+    const si=h("input",{class:"inp",type:"number",min:0,max:seq.length-1,value:range[0],style:{width:"70px"}});
+    si.onchange=e=>{range[0]=Math.max(0,Math.min(+e.target.value||0,range[1]));setRange([...range]);render()};
+    controls.appendChild(si);
+    controls.appendChild(h("label",{class:"lbl",style:{marginBottom:0,marginLeft:"12px",marginRight:"4px"}},"End step:"));
+    const ei=h("input",{class:"inp",type:"number",min:0,max:seq.length-1,value:range[1],style:{width:"70px"}});
+    ei.onchange=e=>{range[1]=Math.max(range[0],Math.min(+e.target.value||0,seq.length-1));setRange([...range]);render()};
+    controls.appendChild(ei);
+    const nSel=range[1]-range[0]+1;
+    controls.appendChild(h("span",{style:{fontSize:"10px",color:"var(--dim)",marginLeft:"12px"}},nSel+" steps selected · B: "+seq[range[0]]+" → "+seq[range[1]]+" "+ST.unit));
+    p.appendChild(controls);
+
+    // Quick presets for turns
+    if(turns.length){
+      const presets=h("div",{class:"flex mt6"});
+      presets.appendChild(h("span",{style:{fontSize:"9px",color:"var(--dim)",marginRight:"4px"}},"Quick:"));
+      // First segment (0 to first turn)
+      const b1=h("button",{class:"btn-g"},"Steps 0–"+turns[0].step);
+      b1.onclick=()=>{range[0]=0;range[1]=turns[0].step;setRange([...range]);render()};presets.appendChild(b1);
+      // Second segment (first turn to end or next turn)
+      const end2=turns.length>1?turns[1].step:seq.length-1;
+      const b2=h("button",{class:"btn-g"},"Steps "+turns[0].step+"–"+end2);
+      b2.onclick=()=>{range[0]=turns[0].step;range[1]=end2;setRange([...range]);render()};presets.appendChild(b2);
+      if(turns.length>1){
+        const b3=h("button",{class:"btn-g"},"Steps "+turns[1].step+"–"+(seq.length-1));
+        b3.onclick=()=>{range[0]=turns[1].step;range[1]=seq.length-1;setRange([...range]);render()};presets.appendChild(b3);
+      }
+      // All
+      const ba=h("button",{class:"btn-g"},"All");
+      ba.onclick=()=>{range[0]=0;range[1]=seq.length-1;setRange([...range]);render()};presets.appendChild(ba);
+      p.appendChild(presets);
+    }
+    return p;
+  }
+
+  m.appendChild(makePanel("+Ic",ST.plusSeq,ST.plusRange,r=>{ST.plusRange=r},"sweepChartPlus","#2563eb"));
+  m.appendChild(makePanel("−Ic",ST.minusSeq,ST.minusRange,r=>{ST.minusRange=r},"sweepChartMinus","#16a34a"));
+
+  const btns=h("div",{class:"flex mt10",style:{justifyContent:"center"}});
+  btns.appendChild(Object.assign(h("button",{class:"btn"},"← Upload"),{onclick:()=>{ST.stage=0;render()}}));
+  const go=h("button",{class:"btn-a"},"Start IV Review →");go.onclick=startReview;btns.appendChild(go);
+  m.appendChild(btns);
+
+  // Draw B vs step charts
+  setTimeout(()=>{
+    [{id:"sweepChartPlus",seq:ST.plusSeq,range:ST.plusRange,col:"#2563eb"},
+     {id:"sweepChartMinus",seq:ST.minusSeq,range:ST.minusRange,col:"#16a34a"}].forEach(({id,seq,range,col})=>{
+      const xs=seq.map((_,i)=>i),ys=seq;
+      // Color: selected range vs unselected
+      const selX=[],selY=[],unX=[],unY=[];
+      xs.forEach((x,i)=>{if(i>=range[0]&&i<=range[1]){selX.push(x);selY.push(ys[i])}else{unX.push(x);unY.push(ys[i])}});
+      makeScatter(id,[],[
+        {label:"Selected",x:selX,y:selY,color:col,radius:2.5},
+        {label:"Excluded",x:unX,y:unY,color:"#b5a99a",radius:2}],
+        "Step","B ("+ST.unit+")")});
+  },50);
+}
+
+function applySweepSelection(){
+  // Filter stepCurves to selected range, building plusRaw and minusRaw
+  const filterCurves=(all,range)=>{
+    const steps=all.stepCurves.slice(range[0],range[1]+1);
+    // Merge by B (in case same B appears multiple times within range)
+    const byB=new Map();
+    steps.forEach(sc=>{if(!byB.has(sc.B))byB.set(sc.B,{B:sc.B,I:[],V:[]});const m=byB.get(sc.B);m.I.push(...sc.I);m.V.push(...sc.V)});
+    const curves=[];byB.forEach(c=>{const idx=[...c.I.keys()].sort((a,b)=>c.I[a]-c.I[b]);curves.push({B:c.B,I:idx.map(i=>c.I[i]),V:idx.map(i=>c.V[i])})});
+    curves.sort((a,b)=>a.B-b.B);return curves;
+  };
+  ST.plusRaw=filterCurves(ST.plusAll,ST.plusRange);
+  ST.minusRaw=filterCurves(ST.minusAll,ST.minusRange);
+}
+
+function startReview(){
+  applySweepSelection();
+  if(!ST.plusRaw||!ST.minusRaw||!ST.plusRaw.length||!ST.minusRaw.length)return;
+  ST.RnStar=estRn([...ST.plusRaw,...ST.minusRaw]);
+  const so=a=>[...a].sort((a,b)=>Math.abs(a.B)-Math.abs(b.B));
+  ST.order=[...so(ST.plusRaw).map(c=>({br:"+",B:c.B})),...so(ST.minusRaw).map(c=>({br:"-",B:c.B}))];
+  const f=ST.order[0], src=f.br==="+"?ST.plusRaw:ST.minusRaw, curve=src.find(c=>c.B===f.B);
+  const sigma = sigmaForCurve(curve, f.br);
+  const res = fitRSJ(curve.I, curve.V, ST.RnStar, {
+    mode: ST.rnMode, rnFixed: ST.rnFixed,
+    IcSeed: null, sigmaV: sigma, trailer: curve.trailer
+  });
+  ST.fits=new Map();
+  ST.fits.set(f.br+":"+f.B,{...res, excluded:false, branch:f.br});
+  ST.curIc=res.Ic; ST.curRn=res.Rn; ST.curV0=res.V0||0;
+  ST.pos=0; ST.stage=2; render();
+}
+
+// Pick the right per-branch STDEV_Vo for a curve+branch pair.
+// Returns null if we should use unit weights.
+function sigmaForCurve(curve, branch){
+  if(!ST.useWeightedFit) return null;
+  const t = curve && curve.trailer;
+  if(!t) return null;
+  const s = (branch === "+") ? t.stdP : t.stdM;
+  return (s && isFinite(s) && s > 0) ? s : null;
+}
+
+// ═══════════════ STAGE 2: IV REVIEW ═══════════════
+function curItem(){return ST.order[ST.pos]||null}
+function curCurve(){const c=curItem();if(!c)return null;return(c.br==="+"?ST.plusRaw:ST.minusRaw).find(x=>x.B===c.B)}
+function curFitR(){const c=curItem();return c?ST.fits.get(c.br+":"+c.B):null}
+
+function saveAndGo(delta){
+  const c=curItem();if(!c)return;
+  const key=c.br+":"+c.B;
+  const ex=ST.fits.get(key)||{};
+  ST.fits.set(key,{...ex, Ic:ST.curIc, Rn:ST.curRn, V0:ST.curV0, excluded:ex.excluded||false, branch:c.br});
+  const np=ST.pos+delta;
+  if(np<0||np>=ST.order.length)return;
+  const next=ST.order[np], nk=next.br+":"+next.B;
+  if(!ST.fits.has(nk)){
+    const src=next.br==="+"?ST.plusRaw:ST.minusRaw;
+    const cv=src.find(x=>x.B===next.B);
+    const sigma = sigmaForCurve(cv, next.br);
+    // Use previous curve's Ic as seed if branch matches — otherwise let fitRSJ
+    // use the derivative seed or grid search.
+    const seedIc = (ex.branch === next.br) ? ST.curIc : null;
+    const res = fitRSJ(cv.I, cv.V, ST.RnStar, {
+      mode: ST.rnMode, rnFixed: ST.rnFixed,
+      IcSeed: seedIc, sigmaV: sigma, trailer: cv.trailer
+    });
+    ST.fits.set(nk,{...res, excluded:false, branch:next.br});
+    ST.curIc=res.Ic; ST.curRn=res.Rn; ST.curV0=res.V0||0;
+  } else {
+    const f=ST.fits.get(nk);
+    ST.curIc=f.Ic; ST.curRn=f.Rn; ST.curV0=f.V0||0;
+  }
+  ST.pos=np; render();
+}
+
+function toggleExcl(){
+  const c=curItem();if(!c)return;
+  const key=c.br+":"+c.B;
+  const ex=ST.fits.get(key)||{};
+  ST.fits.set(key,{...ex,Ic:ST.curIc,Rn:ST.curRn,V0:ST.curV0,excluded:!ex.excluded});
+  render();
+}
+
+function finishReview(){
+  const c=curItem();if(!c)return;
+  const key=c.br+":"+c.B;
+  const ex=ST.fits.get(key)||{};
+  ST.fits.set(key,{...ex,Ic:ST.curIc,Rn:ST.curRn,V0:ST.curV0,excluded:ex.excluded||false});
+  ST.stage=3;render();
+}
+
+function updateIVChart(){
+  const cv=curCurve(), f=curFitR(); if(!cv||!f)return;
+  const bc=baseCorr(cv.I, cv.V, cv.trailer);
+  const ch=ST.charts["ivChart"]; if(!ch)return;
+  const V0use = ST.curV0!=null ? ST.curV0 : (f.V0||0);
+  // Update fit line
+  const Imin=Math.min(...cv.I), Imx=Math.max(...cv.I);
+  const fitX=[], fitY=[];
+  for(let k=0;k<=400;k++){
+    const ii=Imin+(Imx-Imin)*k/400;
+    fitX.push(ii*1e3);
+    fitY.push(rsjV(ii,ST.curIc,ST.curRn,V0use)*1e6);
+  }
+  ch.data.datasets[1].data = fitX.map((x,i)=>({x, y: fitY[i]}));
+  ch.update("none");
+  // Update residual
+  const rch=ST.charts["resChart"];
+  if(rch){
+    rch.data.datasets[0].data = cv.I.map((ii,j) => ({
+      x: ii*1e3,
+      y: (bc.Vc[j] - rsjV(ii,ST.curIc,ST.curRn,V0use))*1e6
+    }));
+    rch.update("none");
+  }
+  // Update labels
+  const il=$("icLabel");if(il)il.textContent = "Ic = " + (ST.curIc*1e3).toFixed(4) + " mA";
+  const rl=$("rnLabel");if(rl)rl.textContent = "Rn = " + (ST.curRn*1e3).toFixed(4) + " mΩ";
+}
+
+function renderReview(m){
+  const c=curItem(),cv=curCurve(),f=curFitR();if(!c||!cv||!f)return;
+  // Progress
+  const prog=h("div",{class:"flex",style:{marginBottom:"8px"}},
+    h("span",{style:{fontSize:"11px",color:"var(--dim)",minWidth:"60px"}},(ST.pos+1)+"/"+ST.order.length),
+    h("div",{class:"prog"},h("div",{class:"prog-fill",style:{width:((ST.pos+1)/ST.order.length*100)+"%"}})),
+    h("span",{class:"tag",style:{background:(c.br==="+"?"rgba(37,99,235,0.12)":"rgba(22,163,74,0.12)"),color:c.br==="+"?"#2563eb":"#16a34a"}},c.br==="+"?"I+":"I−"),
+    h("span",{style:{fontSize:"12px",color:"var(--maroon)",fontWeight:700}},"B = "+c.B+" "+ST.unit));
+  if(f.excluded)prog.appendChild(h("span",{class:"tag",style:{background:"rgba(220,38,38,0.12)",color:"#c62828"}},"EXCLUDED"));
+  m.appendChild(prog);
+
+  const grid=h("div",{class:"grid2"});
+  // Left: charts
+  const left=h("div");
+  const p1=h("div",{class:"panel"});const cw1=h("div",{class:"chart-wrap",style:{height:"260px"}});
+  cw1.appendChild(h("canvas",{id:"ivChart"}));p1.appendChild(cw1);left.appendChild(p1);
+  const p2=h("div",{class:"panel mt6"});p2.appendChild(h("div",{style:{fontSize:"9px",color:"var(--dim)",marginBottom:"2px"}},"Residual"));
+  const cw2=h("div",{class:"chart-wrap",style:{height:"90px"}});cw2.appendChild(h("canvas",{id:"resChart"}));p2.appendChild(cw2);left.appendChild(p2);
+  grid.appendChild(left);
+
+  // Right: controls
+  const right=h("div");const cp=h("div",{class:"panel"});
+  cp.appendChild(h("div",{style:{fontSize:"10px",fontWeight:700,color:"var(--maroon)",marginBottom:"8px"}},"Fit Controls"));
+  const icLbl=h("label",{class:"lbl",id:"icLabel"},"Ic = "+(ST.curIc*1e3).toFixed(4)+" mA");cp.appendChild(icLbl);
+  const Im=Math.max(...cv.I.map(Math.abs));
+  const icSlider=h("input",{type:"range",min:0,max:Im*0.95,step:Im*0.0005,value:ST.curIc});
+  icSlider.oninput=e=>{ST.curIc=+e.target.value;updateIVChart()};cp.appendChild(icSlider);
+  const icInp=h("input",{class:"inp",type:"number",step:"0.0001",value:+(ST.curIc*1e3).toPrecision(6),style:{marginTop:"3px",marginBottom:"10px"}});
+  icInp.onchange=e=>{ST.curIc=(+e.target.value)*1e-3;icSlider.value=ST.curIc;updateIVChart()};cp.appendChild(icInp);
+
+  const rnLbl=h("label",{class:"lbl",id:"rnLabel"},"Rn = "+(ST.curRn*1e3).toFixed(4)+" mΩ");cp.appendChild(rnLbl);
+  const rnSlider=h("input",{type:"range",min:ST.RnStar*0.3,max:ST.RnStar*2,step:ST.RnStar*0.001,value:ST.curRn});
+  rnSlider.oninput=e=>{ST.curRn=+e.target.value;updateIVChart()};cp.appendChild(rnSlider);
+  const rnInp=h("input",{class:"inp",type:"number",step:"0.0001",value:+(ST.curRn*1e3).toPrecision(6),style:{marginTop:"3px",marginBottom:"10px"}});
+  rnInp.onchange=e=>{ST.curRn=(+e.target.value)*1e-3;rnSlider.value=ST.curRn;updateIVChart()};cp.appendChild(rnInp);
+
+  const info=h("div",{style:{borderTop:"1px solid var(--bdr)",paddingTop:"6px",marginTop:"4px"}});
+  // Fit-quality metrics
+  const chi2 = (f.chi2_red !== undefined && isFinite(f.chi2_red)) ? f.chi2_red.toExponential(2) : "—";
+  const rnLin = (f.RnLin && isFinite(f.RnLin)) ? ((f.RnLin*1e3).toFixed(4) + " mΩ") : "—";
+  [
+    ["V₀ (fit residual)", ((f.V0||0)*1e6).toFixed(3)+" µV"],
+    ["V₀ (+) subtracted", f.VbP!==undefined ? ((f.VbP)*1e6).toFixed(3)+" µV" : "—"],
+    ["V₀ (−) subtracted", f.VbM!==undefined ? ((f.VbM)*1e6).toFixed(3)+" µV" : "—"],
+    ["V₀ source", f.baseFromTrailer ? "trailer" : "data"],
+    ["Rn (linear)", rnLin],
+    ["χ²_red", chi2],
+    ["σ used", f.sigma && f.sigma>1e-20 ? (f.sigma*1e6).toFixed(3)+" µV" : "—"],
+  ].forEach(([k,v])=>{
+    info.appendChild(h("div",{class:"kv"},h("span",{class:"k"},k),h("span",{class:"v"},v)));
+  });
+
+  // Trailer Ic comparison
+  if(cv.trailer && (cv.trailer.IcP !== null || cv.trailer.IcM !== null)){
+    const tIcDisplay = c.br === "+"
+      ? (cv.trailer.IcP !== null ? (cv.trailer.IcP*1e3).toFixed(4)+" mA" : "—")
+      : (cv.trailer.IcM !== null ? (cv.trailer.IcM*1e3).toFixed(4)+" mA" : "—");
+    const delta = c.br === "+" && cv.trailer.IcP !== null
+      ? ((ST.curIc - cv.trailer.IcP)*1e3).toFixed(4)+" mA"
+      : c.br === "-" && cv.trailer.IcM !== null
+      ? ((-ST.curIc - cv.trailer.IcM)*1e3).toFixed(4)+" mA"
+      : "—";
+    info.appendChild(h("div",{class:"kv"},h("span",{class:"k"},"Ic (trailer)"),h("span",{class:"v",style:{color:"var(--gold)"}},tIcDisplay)));
+    info.appendChild(h("div",{class:"kv"},h("span",{class:"k"},"Δ = fit − trailer"),h("span",{class:"v"},delta)));
+  }
+  cp.appendChild(info);
+
+  // Fit-option controls + refit button
+  const opts=h("div",{style:{borderTop:"1px solid var(--bdr)",paddingTop:"6px",marginTop:"6px"}});
+
+  // χ² weighted-fit toggle
+  const wlbl=h("label",{style:{display:"flex",alignItems:"center",gap:"4px",fontSize:"10px",marginBottom:"6px",cursor:"pointer"}});
+  const wcb=h("input",{type:"checkbox"});wcb.checked=ST.useWeightedFit;
+  wcb.onchange=e=>{ST.useWeightedFit=e.target.checked};
+  wlbl.append(wcb,h("span",{},"χ² weighted fit (use STDEV_V₀ as σ)"));
+  opts.appendChild(wlbl);
+
+  // Rn mode dropdown + Rn value input
+  const rnRow=h("div",{style:{display:"flex",alignItems:"center",gap:"6px",marginBottom:"4px"}});
+  rnRow.appendChild(h("span",{style:{fontSize:"10px",color:"var(--maroon)",fontWeight:600,minWidth:"24px"}},"Rn:"));
+  const rnModeSel=h("select",{class:"inp",style:{fontSize:"10px",padding:"1px 4px",flex:"0 0 auto"}});
+  ["auto","init","fixed"].forEach(m=>{
+    const o=h("option",{value:m},m);
+    if(ST.rnMode===m) o.setAttribute("selected","selected");
+    rnModeSel.appendChild(o);
+  });
+  rnModeSel.onchange=e=>{
+    ST.rnMode=e.target.value;
+    // When switching to init/fixed with no value set yet, auto-populate with
+    // the pattern-median Rn from the low-Ic curves in the current batch.
+    if(ST.rnMode !== "auto" && (ST.rnFixed == null || !isFinite(ST.rnFixed))){
+      const allCurves = [...(ST.plusRaw||[]), ...(ST.minusRaw||[])];
+      const median = patternMedianRn(allCurves, 0.5);
+      if(median && isFinite(median) && median > 0){
+        ST.rnFixed = median;
+      }
+    }
+    render();
+  };
+  rnRow.appendChild(rnModeSel);
+
+  if(ST.rnMode !== "auto"){
+    const rnValInp=h("input",{class:"inp",type:"number",step:"0.01",
+      value: ST.rnFixed!=null ? +(ST.rnFixed*1e3).toPrecision(6) : "",
+      placeholder:"mΩ",
+      style:{fontSize:"10px",padding:"1px 4px",width:"80px"}});
+    rnValInp.onchange=e=>{
+      const v = parseFloat(e.target.value);
+      ST.rnFixed = isFinite(v) && v>0 ? v*1e-3 : null;
+    };
+    rnRow.appendChild(rnValInp);
+    rnRow.appendChild(h("span",{style:{fontSize:"9px",color:"var(--dim)"}},"mΩ"));
+    // Pattern-median Rn helper
+    const medBtn=h("button",{class:"btn-g",style:{fontSize:"9px",padding:"2px 4px"}},"↻ median");
+    medBtn.title="Fill with median Rn from low-Ic (well-constrained) curves in batch";
+    medBtn.onclick=()=>{
+      const allCurves = [...(ST.plusRaw||[]), ...(ST.minusRaw||[])];
+      const median = patternMedianRn(allCurves, 0.5);
+      if(median && isFinite(median) && median > 0){
+        ST.rnFixed = median;
+        render();
+      }
+    };
+    rnRow.appendChild(medBtn);
+  } else {
+    rnRow.appendChild(h("span",{style:{fontSize:"9px",color:"var(--dim)",fontStyle:"italic"}},"per-curve linear fit"));
+  }
+  opts.appendChild(rnRow);
+  opts.appendChild(h("div",{style:{fontSize:"9px",color:"var(--dim)",marginBottom:"6px"}},
+    ST.rnMode==="auto"  ? "Rn from per-curve ohmic-tail fit, floats in ±50% window" :
+    ST.rnMode==="init"  ? "Rn seeded from value above, floats over 0.1× – 10× range" :
+                          "Rn locked at value above; fit only Ic and V₀ residual"));
+
+  // V₀ residual slider (user nudge on top of baseCorr's V0)
+  const v0Row=h("div",{style:{display:"flex",alignItems:"center",gap:"6px",marginTop:"6px"}});
+  v0Row.appendChild(h("span",{style:{fontSize:"10px",color:"var(--maroon)",fontWeight:600,minWidth:"24px"}},"ΔV₀:"));
+  const v0Max = 50e-6;   // ± 50 µV range should cover any reasonable drift
+  const v0Slider=h("input",{type:"range",min:-v0Max,max:v0Max,step:v0Max/200,value:ST.curV0||0,style:{flex:"1"}});
+  const v0Val=h("span",{id:"v0Val",style:{fontSize:"10px",color:"var(--dim)",minWidth:"70px",textAlign:"right",fontFamily:"'IBM Plex Mono',monospace"}},
+    ((ST.curV0||0)*1e6).toFixed(2)+" µV");
+  v0Slider.oninput=e=>{ST.curV0=+e.target.value;$("v0Val").textContent=(ST.curV0*1e6).toFixed(2)+" µV";updateIVChart()};
+  v0Row.appendChild(v0Slider);v0Row.appendChild(v0Val);
+  opts.appendChild(v0Row);
+  const v0Reset=h("button",{class:"btn-g",style:{fontSize:"9px",padding:"2px 6px",marginTop:"3px"}},"Reset ΔV₀ to fit value");
+  v0Reset.onclick=()=>{ST.curV0 = f.V0||0; render()};
+  opts.appendChild(v0Reset);
+
+  const refitB=h("button",{class:"btn-g",style:{fontSize:"10px",padding:"3px 8px",marginTop:"8px"}},"↻ Refit this curve");
+  refitB.onclick=()=>{
+    const sigma = sigmaForCurve(cv, c.br);
+    const res = fitRSJ(cv.I, cv.V, ST.RnStar, {
+      mode: ST.rnMode, rnFixed: ST.rnFixed,
+      IcSeed: null, sigmaV: sigma, trailer: cv.trailer
+    });
+    const key = c.br+":"+c.B;
+    ST.fits.set(key,{...res, excluded: f.excluded, branch: c.br});
+    ST.curIc = res.Ic; ST.curRn = res.Rn; ST.curV0 = res.V0;
+    render();
+  };
+  opts.appendChild(refitB);
+
+  // Batch refit: re-run ALL curves with current options
+  const batchBtn=h("button",{class:"btn-g",style:{fontSize:"10px",padding:"3px 8px",marginTop:"4px",marginLeft:"4px"}},"↻↻ Batch refit all");
+  batchBtn.onclick=()=>{
+    ST.order.forEach(item=>{
+      const src = item.br === "+" ? ST.plusRaw : ST.minusRaw;
+      const cvX = src.find(x => x.B === item.B);
+      if(!cvX) return;
+      const sigmaX = sigmaForCurve(cvX, item.br);
+      const resX = fitRSJ(cvX.I, cvX.V, ST.RnStar, {
+        mode: ST.rnMode, rnFixed: ST.rnFixed,
+        IcSeed: null, sigmaV: sigmaX, trailer: cvX.trailer
+      });
+      const key = item.br+":"+item.B;
+      const prev = ST.fits.get(key) || {};
+      ST.fits.set(key, {...resX, excluded: prev.excluded||false, branch: item.br});
+    });
+    const cur = ST.fits.get(c.br+":"+c.B);
+    if(cur){ ST.curIc = cur.Ic; ST.curRn = cur.Rn; ST.curV0 = cur.V0; }
+    render();
+  };
+  opts.appendChild(batchBtn);
+
+  cp.appendChild(opts);
+
+  right.appendChild(cp);
+
+  const btns=h("div",{class:"flex mt8"});
+  const prevB=h("button",{class:"btn"},"← Prev");prevB.disabled=ST.pos===0;prevB.onclick=()=>saveAndGo(-1);btns.appendChild(prevB);
+  const exB=h("button",{class:f.excluded?"btn-d":"btn-g"},(f.excluded?"Excluded":"Exclude")+" (X)");exB.onclick=toggleExcl;btns.appendChild(exB);
+  const nextB=h("button",{class:"btn-a"},ST.pos>=ST.order.length-1?"Finish →":"Next →");
+  nextB.onclick=()=>{if(ST.pos>=ST.order.length-1)finishReview();else saveAndGo(1)};btns.appendChild(nextB);
+  right.appendChild(btns);right.appendChild(h("div",{style:{marginTop:"8px",fontSize:"9px",color:"var(--dim)"}},"← → navigate · X exclude"));
+  grid.appendChild(right);m.appendChild(grid);
+
+  // Draw charts
+  const bc=baseCorr(cv.I,cv.V,cv.trailer);
+  const dataX=cv.I.map(i=>i*1e3),dataY=bc.Vc.map(v=>v*1e6);
+  const Imin=Math.min(...cv.I),Imx=Math.max(...cv.I);
+  const V0use = ST.curV0!=null ? ST.curV0 : (f.V0||0);
+  const fitX=[],fitY=[];for(let k=0;k<=400;k++){const ii=Imin+(Imx-Imin)*k/400;fitX.push(ii*1e3);fitY.push(rsjV(ii,ST.curIc,ST.curRn,V0use)*1e6)}
+  makeScatter("ivChart",[],
+    [{label:"Data",x:dataX,y:dataY,color:"#2563eb",radius:2},
+     {label:"RSJ",x:fitX,y:fitY,color:"#ea580c",line:true,radius:0,lineWidth:2,order:0}],
+    "I (mA)","V (µV)");
+  const resY=cv.I.map((ii,j)=>(bc.Vc[j]-rsjV(ii,ST.curIc,ST.curRn,V0use))*1e6);
+  makeScatter("resChart",[],[{label:"Residual",x:dataX,y:resY,color:"#7c3aed",radius:1.5}],"I (mA)","ΔV (µV)");
+}
+
+// Keyboard
+document.addEventListener("keydown",e=>{
+  if(ST.stage!==2)return;
+  if(e.key==="ArrowRight"||e.key==="ArrowDown"){e.preventDefault();saveAndGo(1)}
+  if(e.key==="ArrowLeft"||e.key==="ArrowUp"){e.preventDefault();saveAndGo(-1)}
+  if(e.key==="x"||e.key==="X"){e.preventDefault();toggleExcl()}
+});
+
+// ═══════════════ STAGE 3: SUMMARY ═══════════════
+function getSummary(){
+  const pp=[],mp=[],ep=[],em=[];
+  ST.fits.forEach((f,key)=>{const[br,bs]=key.split(":");const B=+bs;const e={B,Ic:f.Ic,Rn:f.Rn,cost:f.cost};
+    if(f.excluded){br==="+"?ep.push(e):em.push(e)}else{br==="+"?pp.push(e):mp.push(e)}});
+  pp.sort((a,b)=>a.B-b.B);mp.sort((a,b)=>a.B-b.B);
+  return{pp,mp,ep,em,maxP:pp.length?Math.max(...pp.map(p=>p.Ic)):0,maxM:mp.length?Math.max(...mp.map(p=>Math.abs(p.Ic))):0}}
+
+function renderSummary(m){
+  const s=getSummary();
+  m.appendChild(h("div",{style:{fontSize:"13px",fontWeight:700,color:"var(--maroon)",marginBottom:"10px"}},"Ic(B) Summary"));
+  const grid=h("div",{class:"grid2s"});
+  const left=h("div",{class:"panel"});const cw=h("div",{class:"chart-wrap",style:{height:"360px"}});
+  cw.appendChild(h("canvas",{id:"sumChart"}));left.appendChild(cw);grid.appendChild(left);
+
+  const right=h("div");
+  const sp=h("div",{class:"panel"});sp.appendChild(h("div",{style:{fontSize:"10px",fontWeight:700,color:"var(--maroon)",marginBottom:"6px"}},"Stats"));
+  [["Plus",s.pp.length+" ("+s.ep.length+" excl)"],["Minus",s.mp.length+" ("+s.em.length+" excl)"],
+   ["Max Ic+",(s.maxP*1e3).toFixed(3)+" mA"],["Max |Ic−|",(s.maxM*1e3).toFixed(3)+" mA"],
+   ["Rn*",(ST.RnStar*1e3).toFixed(4)+" mΩ"]].forEach(([k,v])=>sp.appendChild(h("div",{class:"kv"},h("span",{class:"k"},k),h("span",{class:"v"},v))));
+  right.appendChild(sp);
+
+  const ap=h("div",{class:"panel mt8"});ap.appendChild(h("div",{style:{fontSize:"10px",fontWeight:700,color:"var(--maroon)",marginBottom:"6px"}},"Airy Config"));
+  ap.appendChild(h("label",{class:"lbl"},"Mode"));
+  const sel=h("select",{class:"sel",style:{marginBottom:"8px"}},h("option",{value:"free"},"Independent Ic+/Ic− (diode)"),h("option",{value:"averaged"},"Averaged (symmetric)"));
+  sel.value=ST.diodeMode;sel.onchange=e=>{ST.diodeMode=e.target.value};ap.appendChild(sel);
+  const fg=h("div",{class:"gridf"});
+  [["λ_L (nm)","lambdaL"],["t_top (nm)","tTop"],["t_bot (nm)","tBot"],["d_bar (nm)","dBarrier"],["w seed (µm)","w"]].forEach(([l,k])=>{
+    const d=h("div");d.appendChild(h("label",{class:"lbl",style:{fontSize:"8px"}},l));
+    const inp=h("input",{class:"inp",type:"number",step:k==="w"?"0.1":"1",value:ST.airy[k]});
+    inp.onchange=e=>{ST.airy[k]=+e.target.value||0};d.appendChild(inp);fg.appendChild(d)});
+  ap.appendChild(fg);right.appendChild(ap);
+
+  const btns=h("div",{class:"flex mt10"});
+  const bb=h("button",{class:"btn"},"← IV Review");bb.onclick=()=>{ST.stage=2;render()};btns.appendChild(bb);
+  const fb=h("button",{class:"btn-a"},"Fit Airy →");fb.onclick=doAiry;btns.appendChild(fb);
+  right.appendChild(btns);grid.appendChild(right);m.appendChild(grid);
+
+  // Chart
+  const ds=[];
+  if(s.pp.length)ds.push({label:"Ic+",x:s.pp.map(p=>p.B),y:s.pp.map(p=>p.Ic),color:"#2563eb",radius:4});
+  if(s.mp.length)ds.push({label:"|Ic−|",x:s.mp.map(p=>p.B),y:s.mp.map(p=>Math.abs(p.Ic)),color:"#16a34a",radius:3.5,style:"rectRot"});
+  if(s.ep.length)ds.push({label:"Excl+",x:s.ep.map(p=>p.B),y:s.ep.map(p=>p.Ic),color:"#dc2626",radius:5,style:"crossRot"});
+  if(s.em.length)ds.push({label:"Excl−",x:s.em.map(p=>p.B),y:s.em.map(p=>Math.abs(p.Ic)),color:"#dc2626",radius:5,style:"crossRot"});
+  makeScatter("sumChart",[],ds,"Field ("+ST.unit+")","Ic (A)");
+}
+
+// ═══════════════ AIRY FIT ═══════════════
+function doAiry(){
+  const s=getSummary();const pm=new Map(),mm=new Map();
+  s.pp.forEach(p=>pm.set(p.B,p.Ic));s.mp.forEach(p=>mm.set(p.B,Math.abs(p.Ic)));
+  const B=[],ip=[],im=[];pm.forEach((ic,b)=>{if(mm.has(b)){B.push(b);ip.push(ic);im.push(mm.get(b))}});
+  if(B.length<5)return;
+  const idx=[...B.keys()].sort((a,b)=>B[a]-B[b]);
+  const sB=idx.map(i=>B[i]),sP=idx.map(i=>ip[i]),sM=idx.map(i=>im[i]);
+  const te=teffInplane(ST.airy.lambdaL*1e-9,ST.airy.tTop*1e-9,ST.airy.tBot*1e-9,ST.airy.dBarrier*1e-9);
+  const ws=ST.airy.w*1e-6;const hBound=Math.ceil((Math.max(...sB)-Math.min(...sB))/2);
+
+  if(ST.diodeMode==="averaged"){
+    // Averaged mode: single Airy with SIGNED Hoff. Parameters [logw, Hoff, logIc0].
+    const sAvg=sB.map((_,i)=>(sP[i]+sM[i])/2);
+    const maxA=Math.max(...sAvg);
+    // Seed Hoff from the B value where sAvg peaks — critical for recovering
+    // negative-offset Fraunhofer patterns (Nelder-Mead from Hoff=0 gets stuck)
+    const peakH = sB[sAvg.indexOf(maxA)];
+    const fn=p=>{
+      const w=Math.exp(p[0]), H=p[1], Ic0=Math.exp(p[2]);
+      const pred=airyEnv(Ic0,sB,w,te,H);
+      let c=0;for(let i=0;i<sB.length;i++)c+=(pred[i]-sAvg[i])**2;
+      return c;
+    };
+    const r=nelderMead(fn,[Math.log(ws),peakH,Math.log(Math.max(maxA,1e-12))],{
+      maxIter:10000,
+      bounds:[[Math.log(ws/5),-hBound,-30],[Math.log(ws*5),hBound,Math.log(maxA*5)]]
+    });
+    ST.airy.w=Math.exp(r.x[0])*1e6;
+    ST.airy.HoffP=r.x[1];                    // keep the sign from the fit
+    ST.airy.HoffM=r.x[1];                    // both set equal in averaged mode
+    ST.airy.Ic0p=Math.exp(r.x[2])*1e3;
+    ST.airy.Ic0m=ST.airy.Ic0p;
+    ST.airy.signMode="signed";               // flag that signs are baked into Hoff values
+  } else {
+    // Diode mode: independent Ic0± and SIGNED independent Hoff±.
+    // 5 params: [logw, HoffP (signed), HoffM (signed), logIc0p, logIc0m]
+    // No more four-combination search; the optimizer handles sign freely.
+    const maxP=Math.max(...sP),maxM=Math.max(...sM);
+    const fn=p=>{
+      const w=Math.exp(p[0]), HP=p[1], HM=p[2];
+      const i0p=Math.exp(p[3]), i0m=Math.exp(p[4]);
+      const pp=airyEnv(i0p,sB,w,te,HP);
+      const pm=airyEnv(i0m,sB,w,te,HM);
+      let c=0;for(let i=0;i<sB.length;i++)c+=(pp[i]-sP[i])**2+(pm[i]-sM[i])**2;
+      return c;
+    };
+    // Seed from the PEAK POSITIONS of each branch: the Hoff for + is where sP
+    // peaks, similarly for M. This gives a much better starting point than
+    // (0, 0) because it avoids the "mirrored local minimum" attractor.
+    const peakHP = sB[sP.indexOf(Math.max(...sP))];
+    const peakHM = sB[sM.indexOf(Math.max(...sM))];
+    const r=nelderMead(fn,
+      [Math.log(ws), peakHP, peakHM, Math.log(Math.max(maxP,1e-12)), Math.log(Math.max(maxM,1e-12))],
+      {maxIter:10000,
+       bounds:[[Math.log(ws/5),-hBound,-hBound,-30,-30],
+               [Math.log(ws*5), hBound, hBound,Math.log(maxP*5),Math.log(maxM*5)]]}
+    );
+    ST.airy.w=Math.exp(r.x[0])*1e6;
+    ST.airy.HoffP=r.x[1];
+    ST.airy.HoffM=r.x[2];
+    ST.airy.Ic0p=Math.exp(r.x[3])*1e3;
+    ST.airy.Ic0m=Math.exp(r.x[4])*1e3;
+    ST.airy.signMode="signed";
+  }
+  ST.stage=4;render();
+}
+
+// ═══════════════ STAGE 4: FRAUNHOFER ═══════════════
+function getAiryCurves(){
+  const s=getSummary();const pm=new Map(),mm=new Map();
+  s.pp.forEach(p=>pm.set(p.B,p.Ic));s.mp.forEach(p=>mm.set(p.B,Math.abs(p.Ic)));
+  const B=[],ip=[],im=[];pm.forEach((ic,b)=>{if(mm.has(b)){B.push(b);ip.push(ic);im.push(mm.get(b))}});
+  const idx=[...B.keys()].sort((a,b)=>B[a]-B[b]);
+  const sB=idx.map(i=>B[i]),sP=idx.map(i=>ip[i]),sM=idx.map(i=>im[i]);
+  const te=teffInplane(ST.airy.lambdaL*1e-9,ST.airy.tTop*1e-9,ST.airy.tBot*1e-9,ST.airy.dBarrier*1e-9);
+  const w=ST.airy.w*1e-6;
+  const bMin=Math.min(...sB),bMax=Math.max(...sB),N=500;
+  const dB=Array.from({length:N+1},(_,i)=>bMin+(bMax-bMin)*i/N);
+
+  if(ST.diodeMode==="averaged"){
+    const sAvg=sB.map((_,i)=>(sP[i]+sM[i])/2);
+    const H=ST.airy.HoffP;                       // signed
+    const ic0=ST.airy.Ic0p*1e-3;
+    const dA=airyEnv(ic0,dB,w,te,H);
+    return{sB,sP,sM,sAvg,dB,dP:dA,dM:null,te,averaged:true};
+  } else {
+    // Legacy signMode fallback: if signMode == "pluspos" / "plusneg" (from
+    // older saved state), fold that sign onto the magnitudes.
+    let HP=ST.airy.HoffP, HM=ST.airy.HoffM;
+    if(ST.airy.signMode==="pluspos"){
+      HP=Math.abs(HP); HM=-Math.abs(HM);
+    } else if(ST.airy.signMode==="plusneg"){
+      HP=-Math.abs(HP); HM=Math.abs(HM);
+    }
+    // Otherwise (signMode === "signed" or unset) the values are already signed.
+    const ic0p=ST.airy.Ic0p*1e-3,ic0m=ST.airy.Ic0m*1e-3;
+    const dP=airyEnv(ic0p,dB,w,te,HP);
+    const dM=airyEnv(ic0m,dB,w,te,HM);
+    return{sB,sP,sM,sAvg:null,dB,dP,dM,te,averaged:false};
+  }
+}
+
+function updateFraunhofer(){
+  const ac=getAiryCurves();
+  const ch=ST.charts["fraunChart"];if(ch){
+    if(ac.averaged){
+      ch.data.datasets[0].data=ac.dB.map((x,i)=>({x,y:ac.dP[i]}));
+      ch.update("none");
+    } else {
+      ch.data.datasets[0].data=ac.dB.map((x,i)=>({x,y:ac.dP[i]}));
+      ch.data.datasets[1].data=ac.dB.map((x,i)=>({x,y:ac.dM[i]}));
+      ch.update("none");
+    }
+  }
+  // Diode charts (free mode only)
+  if(!ac.averaged){
+    ["dIcChart","absDChart","etaChart"].forEach((id,ci)=>{
+      const dch=ST.charts[id];if(!dch)return;
+      const lineD=ac.dB.map((b,i)=>{const d=ac.dP[i]-ac.dM[i];
+        if(ci===0)return{x:b,y:d};if(ci===1)return{x:b,y:Math.abs(d)};return{x:b,y:d/Math.max(ac.dP[i]+ac.dM[i],1e-30)}});
+      dch.data.datasets[1].data=lineD;dch.update("none")});
+  }
+  // Labels
+  ["wLbl","hpLbl","hmLbl","ic0pLbl","ic0mLbl"].forEach(id=>{const el=$(id);if(el){
+    if(id==="wLbl")el.textContent="w = "+ST.airy.w.toFixed(3)+" µm";
+    if(id==="hpLbl")el.textContent=(ac.averaged?"H_off = ":"H_off+ = ")+ST.airy.HoffP.toFixed(1)+" "+ST.unit;
+    if(id==="ic0pLbl")el.textContent=(ac.averaged?"Ic0 = ":"Ic0+ = ")+ST.airy.Ic0p.toFixed(4)+" mA";
+    if(id==="ic0mLbl")el.textContent="Ic0− = "+ST.airy.Ic0m.toFixed(4)+" mA";
+    if(id==="hmLbl")el.textContent="H_off− = "+ST.airy.HoffM.toFixed(1)+" "+ST.unit}});
+}
+
+function renderFraunhofer(m){
+  const ac=getAiryCurves();const isAvg=ac.averaged;
+  m.appendChild(h("div",{style:{fontSize:"13px",fontWeight:700,color:"var(--maroon)",marginBottom:"10px"}},
+    isAvg?"Fraunhofer / Airy (Averaged)":"Fraunhofer / Airy (Diode)"));
+  const grid=h("div",{class:"grid2w"});
+
+  // Left
+  const left=h("div");
+  const p1=h("div",{class:"panel"});const cw1=h("div",{class:"chart-wrap",style:{height:isAvg?"360px":"280px"}});
+  cw1.appendChild(h("canvas",{id:"fraunChart"}));p1.appendChild(cw1);left.appendChild(p1);
+
+  // Diode (free mode only)
+  if(!isAvg){
+    const dp=h("div",{class:"panel mt8"});dp.appendChild(h("div",{style:{fontSize:"10px",fontWeight:600,color:"var(--maroon)",marginBottom:"4px"}},"Diode"));
+    const dg=h("div",{class:"grid3"});
+    [["ΔIc","dIcChart"],[ "|ΔIc|","absDChart"],["η","etaChart"]].forEach(([title,id])=>{
+      const d=h("div");d.appendChild(h("div",{style:{fontSize:"8px",color:"var(--dim)",marginBottom:"1px"}},title));
+      const cw=h("div",{class:"chart-wrap",style:{height:"120px"}});cw.appendChild(h("canvas",{id}));d.appendChild(cw);dg.appendChild(d)});
+    dp.appendChild(dg);left.appendChild(dp);
+  }
+  grid.appendChild(left);
+
+  // Right: controls
+  const right=h("div");const cp=h("div",{class:"panel"});
+  cp.appendChild(h("div",{style:{fontSize:"10px",fontWeight:700,color:"var(--maroon)",marginBottom:"8px"}},"Airy Parameters"));
+
+  function addSlider(label,id,key,min,max,step){
+    const lbl=h("label",{class:"lbl",id:id+"Lbl"},label);cp.appendChild(lbl);
+    const sl=h("input",{type:"range",min,max,step,value:ST.airy[key]});
+    sl.oninput=e=>{ST.airy[key]=+e.target.value;
+      if(isAvg&&key==="Ic0p")ST.airy.Ic0m=ST.airy.Ic0p;
+      if(isAvg&&key==="HoffP")ST.airy.HoffM=ST.airy.HoffP;
+      updateFraunhofer()};cp.appendChild(sl);
+    const inp=h("input",{class:"inp",type:"number",step,value:ST.airy[key],style:{marginTop:"2px",marginBottom:"8px"}});
+    inp.onchange=e=>{ST.airy[key]=+e.target.value||0;sl.value=ST.airy[key];
+      if(isAvg&&key==="Ic0p")ST.airy.Ic0m=ST.airy.Ic0p;
+      if(isAvg&&key==="HoffP")ST.airy.HoffM=ST.airy.HoffP;
+      updateFraunhofer()};cp.appendChild(inp)
+  }
+  const imx=Math.max(...ac.sP,...ac.sM)*1e3*2.5;
+  const bRange=Math.max(...ac.sB)-Math.min(...ac.sB);const hoffMax=Math.ceil(bRange/2);
+  addSlider("w = "+ST.airy.w.toFixed(3)+" µm","w","w",0.1,20,0.01);
+  if(isAvg){
+    addSlider("H_off = "+ST.airy.HoffP.toFixed(1)+" "+ST.unit,"hp","HoffP",-hoffMax,hoffMax,0.5);
+    addSlider("Ic0 = "+ST.airy.Ic0p.toFixed(4)+" mA","ic0p","Ic0p",0,imx,0.001);
+  } else {
+    addSlider("H_off+ = "+ST.airy.HoffP.toFixed(1)+" "+ST.unit,"hp","HoffP",-hoffMax,hoffMax,0.5);
+    addSlider("H_off− = "+ST.airy.HoffM.toFixed(1)+" "+ST.unit,"hm","HoffM",-hoffMax,hoffMax,0.5);
+    addSlider("Ic0+ = "+ST.airy.Ic0p.toFixed(4)+" mA","ic0p","Ic0p",0,imx,0.001);
+    addSlider("Ic0− = "+ST.airy.Ic0m.toFixed(4)+" mA","ic0m","Ic0m",0,imx,0.001);
+    // Quick sign-flip helpers (useful for diode-mode exploration)
+    const sflipRow=h("div",{style:{display:"flex",gap:"4px",marginBottom:"6px"}});
+    const fpP=h("button",{class:"btn-g",style:{fontSize:"9px",padding:"2px 6px"}},"Flip sign H_off+");
+    fpP.onclick=()=>{ST.airy.HoffP=-ST.airy.HoffP;ST.airy.signMode="signed";render()};
+    const fpM=h("button",{class:"btn-g",style:{fontSize:"9px",padding:"2px 6px"}},"Flip sign H_off−");
+    fpM.onclick=()=>{ST.airy.HoffM=-ST.airy.HoffM;ST.airy.signMode="signed";render()};
+    sflipRow.append(fpP,fpM);cp.appendChild(sflipRow);
+  }
+
+  // Material params
+  const md=h("div",{style:{borderTop:"1px solid var(--bdr)",paddingTop:"6px",marginTop:"2px"}});
+  md.appendChild(h("div",{style:{fontSize:"9px",color:"var(--dim)",fontWeight:600,marginBottom:"4px"}},"Material (fixed)"));
+  const fg=h("div",{class:"gridf"});
+  [["λ_L","lambdaL"],["t_top","tTop"],["t_bot","tBot"],["d_bar","dBarrier"]].forEach(([l,k])=>{
+    const d=h("div");d.appendChild(h("label",{class:"lbl",style:{fontSize:"8px"}},l+" (nm)"));
+    const inp=h("input",{class:"inp",type:"number",value:ST.airy[k],style:{fontSize:"10px"}});
+    inp.onchange=e=>{ST.airy[k]=+e.target.value||0;updateFraunhofer()};d.appendChild(inp);fg.appendChild(d)});
+  md.appendChild(fg);
+  md.appendChild(h("div",{class:"kv",style:{marginTop:"4px"}},h("span",{class:"k"},"t_eff"),h("span",{class:"v"},(ac.te*1e9).toFixed(1)+" nm")));
+  cp.appendChild(md);
+
+  const refit=h("button",{class:"btn-g",style:{width:"100%",marginTop:"8px"}},"↻ Re-run Auto Fit");refit.onclick=doAiry;cp.appendChild(refit);
+  right.appendChild(cp);
+
+  const btns=h("div",{class:"flex mt8"});
+  btns.appendChild(Object.assign(h("button",{class:"btn"},"← Summary"),{onclick:()=>{ST.stage=3;render()}}));
+  btns.appendChild(Object.assign(h("button",{class:"btn-a"},"Export →"),{onclick:()=>{ST.stage=5;render()}}));
+  right.appendChild(btns);grid.appendChild(right);m.appendChild(grid);
+
+  // Draw charts
+  if(isAvg){
+    makeScatter("fraunChart",[],[
+      {label:"Airy",x:ac.dB,y:ac.dP,color:"#ea580c",line:true,radius:0,lineWidth:2,order:0},
+      {label:"Ic (avg)",x:ac.sB,y:ac.sAvg,color:"#2563eb",radius:4}],
+      "Field ("+ST.unit+")","Ic (A)");
+  } else {
+    makeScatter("fraunChart",[],[
+      {label:"Airy+",x:ac.dB,y:ac.dP,color:"#2563eb",line:true,radius:0,lineWidth:2,order:0},
+      {label:"Airy−",x:ac.dB,y:ac.dM,color:"#16a34a",line:true,radius:0,lineWidth:2,order:0},
+      {label:"Ic+",x:ac.sB,y:ac.sP,color:"#2563eb",radius:4},
+      {label:"|Ic−|",x:ac.sB,y:ac.sM,color:"#16a34a",radius:3.5,style:"rectRot"}],
+      "Field ("+ST.unit+")","Ic (A)");
+    // Diode
+    const diodePts=ac.sB.map((b,i)=>{const d=ac.sP[i]-ac.sM[i];return{B:b,dIc:d,absD:Math.abs(d),eta:d/Math.max(ac.sP[i]+ac.sM[i],1e-30)}});
+    const diodeLine=ac.dB.map((b,i)=>{const d=ac.dP[i]-ac.dM[i];return{B:b,dA:d,absDA:Math.abs(d),etaA:d/Math.max(ac.dP[i]+ac.dM[i],1e-30)}});
+    [["dIcChart","dIc","dA","#2563eb"],["absDChart","absD","absDA","#dc2626"],["etaChart","eta","etaA","#7c3aed"]].forEach(([id,pk,ak,col])=>{
+      makeScatter(id,[],[
+        {label:"Data",x:diodePts.map(d=>d.B),y:diodePts.map(d=>d[pk]),color:col,radius:2.5},
+        {label:"Airy",x:diodeLine.map(d=>d.B),y:diodeLine.map(d=>d[ak]),color:"#ea580c",line:true,radius:0,lineWidth:1.5,order:0}],
+        null,null,{legend:false});
+    });
+  }
+}
+
+// ═══════════════ STAGE 5: EXPORT ═══════════════
+function renderExport(m){
+  const s=getSummary();
+  const wrap=h("div",{style:{maxWidth:"500px",margin:"48px auto",textAlign:"center"}});
+  wrap.append(h("div",{style:{fontSize:"36px",marginBottom:"12px"}},"✓"),
+    h("div",{style:{fontSize:"15px",fontWeight:700,color:"var(--maroon)",marginBottom:"6px"}},"Analysis Complete"),
+    h("div",{style:{fontSize:"11px",color:"var(--dim)",marginBottom:"20px"}},(s.pp.length+s.mp.length)+" curves · "+(s.ep.length+s.em.length)+" excluded"));
+
+  const eb=h("button",{class:"btn-a",style:{width:"260px",padding:"10px 20px",fontSize:"13px"}},"⬇ Export All CSVs");
+  eb.onclick=()=>{
+    let c1="B("+ST.unit+"),Ic_plus(A),Ic_minus(A),Rn_plus(Ohm),Rn_minus(Ohm),cost_plus,cost_minus\n";
+    const pm=new Map(s.pp.map(p=>[p.B,p])),mm=new Map(s.mp.map(p=>[p.B,p]));
+    const allB=new Set([...pm.keys(),...mm.keys()]);
+    [...allB].sort((a,b)=>a-b).forEach(b=>{const p=pm.get(b),m=mm.get(b);
+      c1+=b+","+(p?p.Ic:"")+","+(m?Math.abs(m.Ic):"")+","+(p?p.Rn:"")+","+(m?m.Rn:"")+","+(p?p.cost:"")+","+(m?m.cost:"")+"\n"});
+    dlCSV("Ic_vs_B.csv",c1);
+
+    const ac=getAiryCurves();
+    if(!ac.averaged){
+      let c2="B("+ST.unit+"),dIc(A),abs_dIc(A),eta\n";
+      ac.sB.forEach((b,i)=>{const d=ac.sP[i]-ac.sM[i];c2+=b+","+d+","+Math.abs(d)+","+(d/Math.max(ac.sP[i]+ac.sM[i],1e-30))+"\n"});
+      dlCSV("diode_effect.csv",c2);
+    } else {
+      // Export averaged Ic(B) data
+      let c2="B("+ST.unit+"),Ic_avg(A)\n";
+      ac.sB.forEach((b,i)=>c2+=b+","+ac.sAvg[i]+"\n");
+      dlCSV("Ic_averaged.csv",c2);
+    }
+
+    const te=teffInplane(ST.airy.lambdaL*1e-9,ST.airy.tTop*1e-9,ST.airy.tBot*1e-9,ST.airy.dBarrier*1e-9);
+    let c3="parameter,value\nw_um,"+ST.airy.w+"\ndiode_mode,"+ST.diodeMode+"\n";
+    if(ac.averaged){
+      c3+="Hoff_"+ST.unit+","+ST.airy.HoffP+"\nIc0_mA,"+ST.airy.Ic0p+"\n";
+    } else {
+      c3+="Hoff_plus_"+ST.unit+","+ST.airy.HoffP+"\nHoff_minus_"+ST.unit+","+ST.airy.HoffM+"\n";
+      c3+="Ic0_plus_mA,"+ST.airy.Ic0p+"\nIc0_minus_mA,"+ST.airy.Ic0m+"\nsign_mode,"+ST.airy.signMode+"\n";
+    }
+    c3+="lambda_L_nm,"+ST.airy.lambdaL+"\nt_top_nm,"+ST.airy.tTop+"\nt_bot_nm,"+ST.airy.tBot+"\n";
+    c3+="d_barrier_nm,"+ST.airy.dBarrier+"\nt_eff_nm,"+(te*1e9)+"\nRn_star_Ohm,"+ST.RnStar+"\n";
+    dlCSV("airy_fit_params.csv",c3);
+
+    // Dense theory curves at 1 Oe (or 1 unit) increments for smooth plotting
+    const bMin=Math.min(...ac.sB),bMax=Math.max(...ac.sB);
+    const step=ST.unit==="T"?1e-4:ST.unit==="mT"?0.1:1; // 1 Oe equivalent
+    const w=ST.airy.w*1e-6;
+    if(ST.diodeMode==="averaged"){
+      const H=ST.airy.HoffP, ic0=ST.airy.Ic0p*1e-3;
+      let c5="B("+ST.unit+"),Ic_theory(A)\n";
+      for(let b=bMin;b<=bMax+step*0.5;b+=step){
+        const th=airyEnv(ic0,[b],w,te,H)[0];
+        c5+=b.toFixed(4)+","+th+"\n";
+      }
+      dlCSV("airy_theory_curves.csv",c5);
+    } else {
+      // Respect the legacy signMode if present, else use the signed Hoff values.
+      let HP=ST.airy.HoffP, HM=ST.airy.HoffM;
+      if(ST.airy.signMode==="pluspos"){ HP=Math.abs(HP); HM=-Math.abs(HM); }
+      else if(ST.airy.signMode==="plusneg"){ HP=-Math.abs(HP); HM=Math.abs(HM); }
+      const ic0p=ST.airy.Ic0p*1e-3,ic0m=ST.airy.Ic0m*1e-3;
+      let c5="B("+ST.unit+"),Ic_plus_theory(A),Ic_minus_theory(A),dIc_theory(A),abs_dIc_theory(A),eta_theory\n";
+      for(let b=bMin;b<=bMax+step*0.5;b+=step){
+        const thP=airyEnv(ic0p,[b],w,te,HP)[0];
+        const thM=airyEnv(ic0m,[b],w,te,HM)[0];
+        const dIc=thP-thM;
+        c5+=b.toFixed(4)+","+thP+","+thM+","+dIc+","+Math.abs(dIc)+","+(dIc/Math.max(thP+thM,1e-30))+"\n";
+      }
+      dlCSV("airy_theory_curves.csv",c5);
+    }
+
+    let c4="branch,B,Ic(A),Rn(Ohm),V0(V),cost,excluded\n";
+    ST.fits.forEach((f,k)=>{const[br,bs]=k.split(":");c4+=br+","+bs+","+f.Ic+","+f.Rn+","+(f.V0||0)+","+f.cost+","+f.excluded+"\n"});
+    dlCSV("rsj_fit_params.csv",c4);
+  };
+  wrap.appendChild(eb);
+  wrap.appendChild(h("div",{style:{fontSize:"10px",color:"var(--dim)",marginTop:"10px",lineHeight:"1.8"}},"Ic_vs_B.csv · diode_effect.csv · airy_fit_params.csv · airy_theory_curves.csv · rsj_fit_params.csv"));
+
+  const bk=h("div",{class:"flex",style:{justifyContent:"center",marginTop:"28px"}});
+  bk.appendChild(Object.assign(h("button",{class:"btn"},"← Fraunhofer"),{onclick:()=>{ST.stage=4;render()}}));
+  bk.appendChild(Object.assign(h("button",{class:"btn"},"← IV Review"),{onclick:()=>{ST.stage=2;render()}}));
+  wrap.appendChild(bk);m.appendChild(wrap);
+}
+
+// ═══════════════ INIT ═══════════════
+render();
+</script>
+<div class="s-footer">
+  <strong>SUPERMAG Lab</strong> — Department of Physics, Texas State University<br>
+  This tool is provided as-is for educational and research use, without guarantee or warranty. Users should independently verify all outputs.
+</div>
+</body>
+</html>
